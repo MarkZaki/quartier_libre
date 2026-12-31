@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Clock,
   Coins,
@@ -7,6 +8,7 @@ import {
   RotateCcw,
   Sparkles,
   CheckCircle2,
+  Download,
 } from 'lucide-react';
 import { formatGameTime } from '../hooks/useGameState';
 
@@ -14,13 +16,15 @@ export default function HudBar({
   state,
   activeMission,
   demoMode,
+  pwa,
   onReset,
 }) {
+  const [showIosHint, setShowIosHint] = useState(false);
   const missionDone =
     activeMission && state.completedMissions.includes(activeMission.id);
 
   return (
-    <header className="hud-panel sticky top-0 z-30 border-b border-amber-500/20 px-4 py-2.5 backdrop-blur-md">
+    <header className="hud-panel safe-top sticky top-0 z-30 border-b border-amber-500/20 px-4 py-2.5 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
         {/* Brand & Day */}
         <div className="flex items-center gap-3">
@@ -113,6 +117,30 @@ export default function HudBar({
             </div>
           )}
 
+          {pwa?.canPromptInstall && (
+            <button
+              type="button"
+              onClick={() => pwa.promptInstall()}
+              className="inline-flex items-center gap-1.5 rounded border border-amber-500/50 bg-amber-500/15 px-2.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
+              title="Install Quartier Libre as an app on your device"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Install</span>
+            </button>
+          )}
+
+          {!pwa?.canPromptInstall && pwa?.isIosInstallable && (
+            <button
+              type="button"
+              onClick={() => setShowIosHint((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/20"
+              title="How to install on iPhone/iPad"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Install</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onReset}
@@ -124,6 +152,13 @@ export default function HudBar({
           </button>
         </div>
       </div>
+
+      {showIosHint && (
+        <div className="mx-auto mt-2 max-w-7xl rounded-lg border border-amber-500/30 bg-zinc-950/90 px-3 py-2 font-mono text-[11px] text-amber-200">
+          On iPhone/iPad Safari: tap the <strong>Share</strong> icon, then choose{' '}
+          <strong>Add to Home Screen</strong> to install Quartier Libre.
+        </div>
+      )}
     </header>
   );
 }

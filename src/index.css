@@ -12,7 +12,12 @@
     background-color: #0b0c10;
     color: #e8e4dc;
     overflow-x: hidden;
+    padding-bottom: env(safe-area-inset-bottom);
   }
+}
+
+.safe-top {
+  padding-top: max(0.625rem, env(safe-area-inset-top));
 }
 
 /* Subtle film grain & Disco Elysium / Persona style accents */

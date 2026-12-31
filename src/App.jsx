@@ -5,6 +5,7 @@ import missionsData from './data/missions.json';
 import { useGameState } from './hooks/useGameState';
 import { useSpeechToText } from './hooks/useSpeechToText';
 import { useTextToSpeech } from './hooks/useTextToSpeech';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import { sendTurnToLLM, isDemoMode } from './services/llmClient';
 import HudBar from './components/HudBar';
 import NeighborhoodMap from './components/NeighborhoodMap';
@@ -25,6 +26,7 @@ export default function App() {
 
   const stt = useSpeechToText({ lang: 'fr-FR' });
   const tts = useTextToSpeech();
+  const pwa = usePwaInstall();
 
   const [isThinking, setIsThinking] = useState(false);
   const [errorBanner, setErrorBanner] = useState(null);
@@ -82,6 +84,7 @@ export default function App() {
         state={state}
         activeMission={activeMission}
         demoMode={demoMode}
+        pwa={pwa}
         onReset={() => {
           tts.stop();
           resetGame();
@@ -137,6 +140,7 @@ export default function App() {
               stt={stt}
               disabled={isThinking}
               onSubmit={handlePlayerSubmit}
+              onBeforeListen={() => tts.stop()}
             />
           </div>
         </div>

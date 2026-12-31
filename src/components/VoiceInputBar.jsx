@@ -24,6 +24,7 @@ export default function VoiceInputBar({
   stt,
   disabled,
   onSubmit,
+  onBeforeListen,
 }) {
   const [input, setInput] = useState('');
 
@@ -34,12 +35,17 @@ export default function VoiceInputBar({
     }
   }, [stt.transcript]);
 
+  const displayValue =
+    stt.isListening && stt.interimTranscript
+      ? `${input ? `${input} ` : ''}${stt.interimTranscript}`
+      : input;
+
   const handleSend = (e) => {
     e?.preventDefault();
-    const cleaned = input.trim();
+    const cleaned = displayValue.trim();
     if (!cleaned || disabled) return;
     if (stt.isListening) {
-      stt.stopListening();
+      stt.abortListening();
     }
     onSubmit(cleaned);
     setInput('');
@@ -50,13 +56,10 @@ export default function VoiceInputBar({
     if (stt.isListening) {
       stt.stopListening();
     } else {
+      onBeforeListen?.();
       stt.startListening();
     }
   };
-
-  const displayValue = stt.isListening && stt.interimTranscript
-    ? `${input ? `${input} ` : ''}${stt.interimTranscript}`
-    : input;
 
   return (
     <section className="hud-panel flex flex-col gap-3 rounded-xl p-4">
@@ -116,9 +119,29 @@ export default function VoiceInputBar({
         </button>
       </form>
 
+      {/* Live Mic Status + Active Input Device */}
+      {stt.isListening && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rose-500/30 bg-rose-950/25 px-3 py-1.5 font-mono text-[11px] text-rose-200">
+          <span>
+            {stt.micStatus === 'speech'
+              ? 'Recognizing French speech... (click Mic or Send when done)'
+              : stt.micStatus === 'sound'
+                ? 'Sound detected — keep speaking in French...'
+                : 'Listening for audio (fr-FR)...'}
+          </span>
+          {stt.activeMicLabel && (
+            <span className="truncate text-[10px] text-zinc-400">
+              Mic: {stt.activeMicLabel}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* STT status / fallback error */}
       {stt.error && (
-        <p className="font-mono text-[11px] text-amber-300/90">{stt.error}</p>
+        <p className="font-mono text-[11px] leading-relaxed text-amber-300/90">
+          {stt.error}
+        </p>
       )}
       {!stt.isSupported && (
         <p className="font-mono text-[11px] text-zinc-500">

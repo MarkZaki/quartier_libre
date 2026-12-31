@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#191614" />
+      <stop offset="100%" stop-color="#0b0c10" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="28" y="28" width="456" height="456" rx="90" fill="none" stroke="url(#gold)" stroke-width="10" opacity="0.55" />
+  <polygon points="88,108 424,108 400,152 88,152" fill="url(#gold)" opacity="0.92" />
+  <text x="256" y="324" text-anchor="middle" font-family="Georgia, serif" font-size="210" font-weight="700" fill="#f5efe6" letter-spacing="-8">QL</text>
+  <circle cx="386" cy="378" r="18" fill="#fbbf24" />
+</svg>

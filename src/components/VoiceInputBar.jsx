@@ -1,56 +1,68 @@
 import { useState, useEffect } from 'react';
-import { Mic, Square, Send } from 'lucide-react';
+import { Mic, Square, Send, Volume2, ChevronDown, ChevronUp, Lightbulb } from 'lucide-react';
 
 const PROMPTS_BY_LOCATION = {
   boulangerie: [
     {
-      label: 'Polite order (Vous)',
+      label: 'Greet & Order',
       text: "Bonjour monsieur, je voudrais une baguette tradition et un croissant, s'il vous plaît.",
+      english: 'Hello sir, I would like a tradition baguette and a croissant, please.',
     },
     {
-      label: 'Blunt ("Je veux")',
-      text: 'Je veux une baguette.',
+      label: 'Ask Price',
+      text: "C'est combien la tradition, s'il vous plaît ?",
+      english: 'How much is the tradition baguette, please?',
     },
     {
-      label: 'Casual ("Tu")',
-      text: "Salut ! T'as des croissants chauds ?",
+      label: "That's all",
+      text: "Non merci, c'est tout !",
+      english: "No thanks, that's all!",
     },
     {
       label: 'Pay & Thank',
-      text: 'Merci beaucoup, je paie par carte. Bonne journée !',
+      text: 'Je paie par carte. Merci beaucoup, bonne journée !',
+      english: "I'll pay by card. Thank you very much, have a great day!",
     },
   ],
   cafe: [
     {
-      label: 'Order coffee (Vous)',
+      label: 'Order Coffee',
       text: "Bonjour ! Je vais prendre un allongé, s'il vous plaît.",
+      english: "Hello! I'll have an americano, please.",
     },
     {
-      label: 'Terrace + Thank',
+      label: 'Sit Outside',
       text: "En terrasse, s'il vous plaît. Merci beaucoup !",
+      english: 'On the terrace, please. Thank you very much!',
     },
     {
-      label: 'Casual ("Tu")',
-      text: 'Salut ! Tu me fais un café ?',
-    },
-    {
-      label: 'Ask recommendation',
+      label: 'Ask Recommendation',
       text: "Qu'est-ce que vous me conseillez ce matin ?",
+      english: 'What do you recommend this morning?',
+    },
+    {
+      label: 'Ask for Bill',
+      text: "Excusez-moi, je peux avoir l'addition, s'il vous plaît ?",
+      english: 'Excuse me, could I get the bill, please?',
     },
   ],
 };
 
 export default function VoiceInputBar({
   locationId = 'boulangerie',
+  npcId = 'marcel',
   useNativeAudio = false,
   recorder,
   stt,
+  tts,
   disabled,
   onSubmit,
   onSubmitAudio,
   onBeforeListen,
 }) {
   const [input, setInput] = useState('');
+  const [showHelpers, setShowHelpers] = useState(false);
+
   const quickPrompts =
     PROMPTS_BY_LOCATION[locationId] || PROMPTS_BY_LOCATION.boulangerie;
 
@@ -194,8 +206,8 @@ export default function VoiceInputBar({
         </button>
       </form>
 
-      {/* Fixed-height status row + live mic meter when recording */}
-      <div className="flex min-h-[18px] items-center justify-between gap-3">
+      {/* Fixed-height status row + live mic meter + Reply Ideas toggle */}
+      <div className="flex min-h-[20px] items-center justify-between gap-3">
         <p
           className={`truncate text-xs ${
             activeError
@@ -208,34 +220,77 @@ export default function VoiceInputBar({
           {statusText}
         </p>
 
-        {useNativeAudio && recorder.isRecording && (
-          <div
-            className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-zinc-800"
-            title="Live microphone input level"
-          >
+        <div className="flex shrink-0 items-center gap-2">
+          {useNativeAudio && recorder.isRecording && (
             <div
-              className="h-full bg-emerald-400 transition-all duration-75"
-              style={{ width: `${Math.max(6, recorder.audioLevel)}%` }}
-            />
-          </div>
-        )}
+              className="h-1.5 w-20 overflow-hidden rounded-full bg-zinc-800"
+              title="Live microphone input level"
+            >
+              <div
+                className="h-full bg-emerald-400 transition-all duration-75"
+                style={{ width: `${Math.max(6, recorder.audioLevel)}%` }}
+              />
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowHelpers((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.05] hover:text-amber-200"
+          >
+            <Lightbulb className="h-3.5 w-3.5 text-amber-400" />
+            <span>Help me reply</span>
+            {showHelpers ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
+        </div>
       </div>
 
-      {/* Quick-reply chips */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {quickPrompts.map((chip) => (
-          <button
-            key={chip.label}
-            type="button"
-            disabled={disabled || (useNativeAudio && recorder.isRecording)}
-            onClick={() => setInput(chip.text)}
-            className="rounded-md border border-white/[0.08] bg-white/[0.02] px-2.5 py-1 text-xs text-zinc-400 transition-colors hover:border-amber-400/40 hover:text-amber-200 disabled:opacity-40"
-            title={chip.text}
-          >
-            {chip.label}
-          </button>
-        ))}
-      </div>
+      {/* On-demand Speaking Helpers (listen first or click to fill) */}
+      {showHelpers && (
+        <div className="grid grid-cols-1 gap-2 border-t border-white/[0.07] pt-2.5 sm:grid-cols-2">
+          {quickPrompts.map((chip) => (
+            <div
+              key={chip.label}
+              className="flex flex-col justify-between gap-1.5 rounded-lg border border-white/[0.08] bg-[#0d1017] p-2.5 text-xs"
+            >
+              <div>
+                <span className="text-[11px] font-semibold text-amber-300">
+                  {chip.label}
+                </span>
+                <p className="mt-0.5 font-medium text-zinc-100">“{chip.text}”</p>
+                <p className="mt-0.5 text-[11px] text-zinc-400">{chip.english}</p>
+              </div>
+              <div className="flex items-center gap-1.5 pt-1">
+                {tts?.isSupported && (
+                  <button
+                    type="button"
+                    onClick={() => tts.speak(chip.text, { rate: 0.85, npcId })}
+                    className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-2 py-0.5 text-[11px] text-zinc-200 transition-colors hover:bg-amber-500/20 hover:text-amber-200"
+                  >
+                    <Volume2 className="h-3 w-3" />
+                    Hear
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={disabled || (useNativeAudio && recorder.isRecording)}
+                  onClick={() => {
+                    setInput(chip.text);
+                    setShowHelpers(false);
+                  }}
+                  className="rounded bg-white/[0.05] px-2 py-0.5 text-[11px] text-zinc-300 transition-colors hover:bg-white/10 disabled:opacity-40"
+                >
+                  Use text
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

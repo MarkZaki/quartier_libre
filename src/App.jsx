@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import locationsData from './data/locations.json';
 import npcsData from './data/npcs.json';
 import missionsData from './data/missions.json';
+import lessonsData from './data/lessons.json';
 import { useGameState } from './hooks/useGameState';
 import { useSpeechToText } from './hooks/useSpeechToText';
 import { useAudioRecorder } from './hooks/useAudioRecorder';
@@ -15,6 +16,7 @@ import {
 import HudBar from './components/HudBar';
 import NeighborhoodMap from './components/NeighborhoodMap';
 import PhrasebookDrawer from './components/PhrasebookDrawer';
+import TutorPrepCard from './components/TutorPrepCard';
 import SceneView from './components/SceneView';
 import DialogueBox from './components/DialogueBox';
 import VoiceInputBar from './components/VoiceInputBar';
@@ -34,7 +36,6 @@ export default function App() {
 
   const stt = useSpeechToText({ lang: 'fr-FR' });
   const recorder = useAudioRecorder();
-  const tts = useTextToSpeech();
   const pwa = usePwaInstall();
 
   const [isThinking, setIsThinking] = useState(false);
@@ -55,8 +56,11 @@ export default function App() {
 
   const useNativeAudio =
     engineMode === 'gemini-local' || engineMode === 'gemini-proxy';
+  const tts = useTextToSpeech({ preferNeural: useNativeAudio });
+
   const activeLocation =
     locationsData.find((l) => l.id === state.activeLocationId) || locationsData[0];
+  const activeLesson = lessonsData[activeLocation.id] || null;
   const activeNpc = npcsData[activeLocation.npcId] || npcsData.marcel;
   const activeNpcState = state.npcStates[activeNpc.id] || {
     mood: activeNpc.initialMood,
@@ -68,6 +72,10 @@ export default function App() {
     activeMission && state.completedMissions.includes(activeMission.id)
   );
   const locationHistory = state.historyByLocation[activeLocation.id] || [];
+
+  const [showPrep, setShowPrep] = useState(
+    () => Boolean(lessonsData[state.activeLocationId]) && locationHistory.length <= 1
+  );
 
   const handlePlayerSubmit = async (text) => {
     setErrorBanner(null);
@@ -148,11 +156,19 @@ export default function App() {
         activeLocation={activeLocation}
         engineMode={engineMode}
         pwa={pwa}
+        showPrep={showPrep}
+        hasLesson={Boolean(activeLesson)}
+        onTogglePrep={() => {
+          tts.stop();
+          setShowPrep((v) => !v);
+        }}
         onOpenMap={() => setMapOpen(true)}
         onOpenPhrasebook={() => setPhrasebookOpen(true)}
         onReset={() => {
           tts.stop();
+          setLastAudioUrl(null);
           resetGame();
+          setShowPrep(true);
         }}
       />
 
@@ -170,44 +186,63 @@ export default function App() {
           isSpeaking={tts.isSpeaking}
         />
 
-        <DialogueBox
-          npc={activeNpc}
-          history={locationHistory}
-          isThinking={isThinking}
-          tts={tts}
-          savedPhrases={state.savedPhrases}
-          onRevealFrench={recordBlindfoldReveal}
-          onToggleSavePhrase={toggleSavePhrase}
-        />
+        {showPrep && activeLesson ? (
+          <TutorPrepCard
+            lesson={activeLesson}
+            locationName={activeLocation.name}
+            npcId={activeNpc.id}
+            tts={tts}
+            savedPhrases={state.savedPhrases}
+            onToggleSavePhrase={toggleSavePhrase}
+            onStartConversation={() => {
+              tts.stop();
+              setShowPrep(false);
+            }}
+          />
+        ) : (
+          <>
+            <DialogueBox
+              npc={activeNpc}
+              history={locationHistory}
+              isThinking={isThinking}
+              tts={tts}
+              savedPhrases={state.savedPhrases}
+              onRevealFrench={recordBlindfoldReveal}
+              onToggleSavePhrase={toggleSavePhrase}
+            />
 
-        <CoachNoteDrawer
-          note={state.latestCoachNote}
-          lastAudioUrl={lastAudioUrl}
-          day={state.day}
-          activeMission={activeMission}
-          missionCompleted={missionCompleted}
-          tts={tts}
-          onNextDay={() => {
-            tts.stop();
-            setLastAudioUrl(null);
-            nextDay();
-          }}
-        />
+            <CoachNoteDrawer
+              note={state.latestCoachNote}
+              lastAudioUrl={lastAudioUrl}
+              day={state.day}
+              activeMission={activeMission}
+              missionCompleted={missionCompleted}
+              tts={tts}
+              onNextDay={() => {
+                tts.stop();
+                setLastAudioUrl(null);
+                nextDay();
+              }}
+            />
 
-        <VoiceInputBar
-          locationId={activeLocation.id}
-          useNativeAudio={useNativeAudio}
-          recorder={recorder}
-          stt={stt}
-          disabled={isThinking}
-          onSubmit={handlePlayerSubmit}
-          onSubmitAudio={handlePlayerAudioSubmit}
-          onBeforeListen={() => {
-            const wasSpeaking = tts.isSpeaking;
-            tts.stop();
-            return wasSpeaking;
-          }}
-        />
+            <VoiceInputBar
+              locationId={activeLocation.id}
+              npcId={activeNpc.id}
+              useNativeAudio={useNativeAudio}
+              recorder={recorder}
+              stt={stt}
+              tts={tts}
+              disabled={isThinking}
+              onSubmit={handlePlayerSubmit}
+              onSubmitAudio={handlePlayerAudioSubmit}
+              onBeforeListen={() => {
+                const wasSpeaking = tts.isSpeaking;
+                tts.stop();
+                return wasSpeaking;
+              }}
+            />
+          </>
+        )}
       </main>
 
       <NeighborhoodMap
@@ -220,6 +255,8 @@ export default function App() {
         onSelectLocation={(id) => {
           tts.stop();
           selectLocation(id);
+          const nextHist = state.historyByLocation[id] || [];
+          setShowPrep(Boolean(lessonsData[id]) && nextHist.length <= 1);
         }}
       />
 

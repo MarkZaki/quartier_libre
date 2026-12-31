@@ -1,0 +1,148 @@
+{
+  "boulangerie": {
+    "title": "Before You Enter La Boulangerie",
+    "subtitle": "2-minute survival briefing for ordering politely from Marcel",
+    "vocab": [
+      {
+        "french": "Bonjour monsieur",
+        "english": "Hello sir",
+        "pronunciation": "bohn-zhoor muh-syuh",
+        "note": "Mandatory first words when entering any French shop."
+      },
+      {
+        "french": "Je voudrais...",
+        "english": "I would like...",
+        "pronunciation": "zhuh voo-dreh",
+        "note": "Always use this instead of 'Je veux' (too blunt)."
+      },
+      {
+        "french": "une baguette tradition",
+        "english": "a sourdough tradition baguette",
+        "pronunciation": "oon bah-get trah-dee-syohn",
+        "note": "Locals often shorten this to just 'une tradition'."
+      },
+      {
+        "french": "un croissant au beurre",
+        "english": "a butter croissant",
+        "pronunciation": "uhn krwah-sahn oh burr",
+        "note": "Ask for 'au beurre' for the flaky real-butter version."
+      },
+      {
+        "french": "s'il vous plaît",
+        "english": "please (formal)",
+        "pronunciation": "seel voo pleh",
+        "note": "Attach to the end of every request."
+      },
+      {
+        "french": "par carte / sans contact",
+        "english": "by card / contactless",
+        "pronunciation": "par kart / sahn kohn-takt",
+        "note": "How you tell the baker you're tapping your card or phone."
+      }
+    ],
+    "examples": [
+      {
+        "label": "1. Greet & Order",
+        "french": "Bonjour monsieur, je voudrais une baguette tradition et un croissant, s'il vous plaît.",
+        "english": "Hello sir, I would like a tradition baguette and a croissant, please.",
+        "breakdown": "Bonjour + Je voudrais + [items] + s'il vous plaît = instant Parisian goodwill."
+      },
+      {
+        "label": "2. Ask the Price",
+        "french": "C'est combien la tradition, s'il vous plaît ?",
+        "english": "How much is the tradition baguette, please?",
+        "breakdown": "'C'est combien... ?' is the most natural spoken way to ask prices."
+      },
+      {
+        "label": "3. Say 'That's all'",
+        "french": "Non merci, c'est tout !",
+        "english": "No thanks, that's all!",
+        "breakdown": "Use this when Marcel asks 'Et avec ceci ?' (Anything else with that?)."
+      },
+      {
+        "label": "4. Pay & Leave",
+        "french": "Je paie par carte. Merci beaucoup, bonne journée !",
+        "english": "I'll pay by card. Thank you very much, have a great day!",
+        "breakdown": "Always close with 'Merci, bonne journée !' before walking out."
+      }
+    ],
+    "rules": [
+      "Always say 'Bonjour' before anything else—skipping it feels rude in France.",
+      "Use 'Vous' and 'Je voudrais'—saying 'Tu' or 'Je veux' drops Marcel's mood immediately.",
+      "Listen for spoken shortcuts: 'j'vous mets' = 'je vous mets', 'aut' chose' = 'autre chose'."
+    ]
+  },
+  "cafe": {
+    "title": "Before You Enter Le Café",
+    "subtitle": "Quick survival briefing for Parisian café culture & spoken idioms",
+    "vocab": [
+      {
+        "french": "Je vais prendre...",
+        "english": "I'll have / I'm going to take...",
+        "pronunciation": "zhuh veh prahn-druh",
+        "note": "Very natural café ordering phrase—relaxed yet polite."
+      },
+      {
+        "french": "un allongé",
+        "english": "a long espresso / americano",
+        "pronunciation": "uhn ah-lohn-zhay",
+        "note": "Standard espresso stretched with hot water."
+      },
+      {
+        "french": "un noisette",
+        "english": "espresso with a dash of milk",
+        "pronunciation": "uhn nwah-zet",
+        "note": "Named after its hazelnut color, not hazelnut flavor!"
+      },
+      {
+        "french": "en terrasse",
+        "english": "on the outdoor terrace",
+        "pronunciation": "ahn teh-rahs",
+        "note": "Sitting outside vs. 'au comptoir' (at the bar counter)."
+      },
+      {
+        "french": "l'addition, s'il vous plaît",
+        "english": "the bill, please",
+        "pronunciation": "lah-dee-syohn seel voo pleh",
+        "note": "In France, servers won't bring the check until you ask."
+      },
+      {
+        "french": "Ça marche !",
+        "english": "Sounds good / You got it!",
+        "pronunciation": "sah marsh",
+        "note": "Claire uses this constantly to confirm orders."
+      }
+    ],
+    "examples": [
+      {
+        "label": "1. Order a Coffee",
+        "french": "Bonjour ! Je vais prendre un allongé, s'il vous plaît.",
+        "english": "Hello! I'll have an americano, please.",
+        "breakdown": "'Je vais prendre' sounds effortless and local at any café."
+      },
+      {
+        "label": "2. Choose Your Seat",
+        "french": "En terrasse, s'il vous plaît. Il fait beau aujourd'hui !",
+        "english": "On the terrace, please. The weather is nice today!",
+        "breakdown": "A little small talk about the weather warms up Parisian servers."
+      },
+      {
+        "label": "3. Ask for a Recommendation",
+        "french": "Qu'est-ce que vous me conseillez ce matin ?",
+        "english": "What do you recommend this morning?",
+        "breakdown": "Polite 'vous' question that invites natural conversation."
+      },
+      {
+        "label": "4. Ask for the Bill",
+        "french": "Excusez-moi, je peux avoir l'addition, s'il vous plaît ?",
+        "english": "Excuse me, could I get the bill, please?",
+        "breakdown": "Waiters leave you alone until you signal for 'l'addition'."
+      }
+    ],
+    "rules": [
+      "Even with younger café staff like Claire, start with 'Vous' until invited to use 'Tu'.",
+      "Expect dropped 'ne' negations ('j'ai pas') and contractions ('j'vous amène ça').",
+      "Coffee 'au comptoir' (standing at the bar) is traditionally cheaper than 'en terrasse'."
+    ]
+  }
+}

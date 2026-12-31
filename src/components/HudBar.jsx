@@ -6,6 +6,7 @@ import {
   Headphones,
   MapPin,
   Bookmark,
+  BookOpen,
   RotateCcw,
   Download,
 } from 'lucide-react';
@@ -16,6 +17,9 @@ export default function HudBar({
   activeLocation,
   engineMode,
   pwa,
+  showPrep,
+  hasLesson,
+  onTogglePrep,
   onOpenMap,
   onOpenPhrasebook,
   onReset,
@@ -86,8 +90,24 @@ export default function HudBar({
           </span>
         </div>
 
-        {/* Right: Carnet + Install + Reset */}
+        {/* Right: Prep + Carnet + Install + Reset */}
         <div className="flex items-center gap-1.5">
+          {hasLesson && (
+            <button
+              type="button"
+              onClick={onTogglePrep}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                showPrep
+                  ? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
+                  : 'border-white/10 bg-white/[0.03] text-zinc-200 hover:border-amber-400/40 hover:bg-white/[0.07]'
+              }`}
+              title="Open Pre-Scene French Tutor (key words, examples, etiquette)"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-amber-400" />
+              <span className="hidden sm:inline">Prep</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onOpenPhrasebook}

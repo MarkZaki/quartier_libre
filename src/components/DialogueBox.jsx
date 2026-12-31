@@ -67,10 +67,10 @@ export default function DialogueBox({
       if (autoSpeak && tts.isSupported && audioUnlocked) {
         const lineToSpeak =
           textMode === 'spoken' ? latestNpcTurn.spoken : latestNpcTurn.textbook;
-        tts.speak(lineToSpeak, { rate: 1.0 });
+        tts.speak(lineToSpeak, { rate: 1.0, npcId: npc.id });
       }
     }
-  }, [latestNpcTurn, autoSpeak, textMode, tts, audioUnlocked]);
+  }, [latestNpcTurn, autoSpeak, textMode, tts, audioUnlocked, npc.id]);
 
   const handleRevealFrench = () => {
     if (!frenchRevealed) {
@@ -93,7 +93,7 @@ export default function DialogueBox({
   const handleReplay = (rate) => {
     setAudioUnlocked(true);
     if (!activeFrenchText) return;
-    tts.speak(activeFrenchText, { rate });
+    tts.speak(activeFrenchText, { rate, npcId: npc.id });
   };
 
   const isPhraseSaved = (phrase) =>
@@ -251,12 +251,12 @@ export default function DialogueBox({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={isThinking || !tts.isSupported}
+            disabled={isThinking || !tts.isSupported || tts.isLoadingAudio}
             onClick={() => handleReplay(1.0)}
             className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/25 disabled:opacity-40"
           >
             <Volume2 className="h-3.5 w-3.5" />
-            Replay
+            {tts.isLoadingAudio ? 'Loading...' : 'Replay'}
           </button>
 
           <button
@@ -400,7 +400,9 @@ export default function DialogueBox({
                         {tts.isSupported && (
                           <button
                             type="button"
-                            onClick={() => tts.speak(item.phrase, { rate: 0.75 })}
+                            onClick={() =>
+                              tts.speak(item.phrase, { rate: 0.75, npcId: npc.id })
+                            }
                             className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-2 py-0.5 text-[11px] text-zinc-200 transition-colors hover:bg-amber-500/20 hover:text-amber-200"
                           >
                             <Volume2 className="h-3 w-3" />

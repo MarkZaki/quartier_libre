@@ -1,43 +1,18 @@
-import { Volume2, ShieldCheck, Heart } from 'lucide-react';
+import { useState } from 'react';
+import { Volume2, Heart, ShieldCheck, UtensilsCrossed } from 'lucide-react';
 
 const EMOTION_META = {
-  neutral: {
-    label: 'Neutral',
-    badge: 'border-zinc-600/60 bg-zinc-800/80 text-zinc-200',
-    glow: 'rgba(217, 167, 74, 0.14)',
-  },
-  happy: {
-    label: 'Happy',
-    badge: 'border-emerald-500/50 bg-emerald-950/70 text-emerald-300',
-    glow: 'rgba(52, 211, 153, 0.2)',
-  },
-  impressed: {
-    label: 'Impressed',
-    badge: 'border-amber-400/60 bg-amber-950/70 text-amber-200',
-    glow: 'rgba(251, 191, 36, 0.28)',
-  },
-  confused: {
-    label: 'Confused',
-    badge: 'border-sky-500/50 bg-sky-950/70 text-sky-300',
-    glow: 'rgba(56, 189, 248, 0.2)',
-  },
-  impatient: {
-    label: 'Impatient',
-    badge: 'border-orange-500/60 bg-orange-950/70 text-orange-300',
-    glow: 'rgba(249, 115, 22, 0.22)',
-  },
-  annoyed: {
-    label: 'Annoyed',
-    badge: 'border-rose-500/60 bg-rose-950/70 text-rose-300',
-    glow: 'rgba(244, 63, 94, 0.25)',
-  },
+  neutral: { label: 'Neutral', cls: 'bg-zinc-800 text-zinc-300' },
+  happy: { label: 'Happy', cls: 'bg-emerald-500/15 text-emerald-300' },
+  impressed: { label: 'Impressed', cls: 'bg-amber-500/20 text-amber-200' },
+  confused: { label: 'Confused', cls: 'bg-sky-500/15 text-sky-300' },
+  impatient: { label: 'Impatient', cls: 'bg-orange-500/15 text-orange-300' },
+  annoyed: { label: 'Annoyed', cls: 'bg-rose-500/20 text-rose-300' },
 };
 
 function BakerPortrait({ emotion = 'neutral', isSpeaking = false, npcId = 'marcel' }) {
   const isBaker = npcId === 'marcel';
-  const meta = EMOTION_META[emotion] || EMOTION_META.neutral;
 
-  // Facial expressions driven by emotion tag
   const leftBrow = {
     neutral: 'M 72 86 Q 82 83 92 86',
     happy: 'M 72 83 Q 82 77 92 82',
@@ -68,42 +43,27 @@ function BakerPortrait({ emotion = 'neutral', isSpeaking = false, npcId = 'marce
   const eyeRadius = emotion === 'impressed' ? 4.4 : emotion === 'impatient' ? 2.6 : 3.5;
 
   return (
-    <div
-      className="relative flex items-center justify-center rounded-xl border border-zinc-700/60 bg-zinc-950/75 p-2 shadow-2xl transition-all duration-300"
-      style={{ boxShadow: `0 0 36px ${meta.glow}` }}
-    >
+    <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#101218] sm:h-28 sm:w-28">
       <svg
         viewBox="0 0 200 220"
-        className="h-44 w-40 sm:h-48 sm:w-44"
+        className="h-full w-full"
         role="img"
         aria-label={`Portrait showing ${emotion} expression`}
       >
         <defs>
           <radialGradient id="portraitBg" cx="50%" cy="40%" r="65%">
-            <stop offset="0%" stopColor="#2a221c" />
+            <stop offset="0%" stopColor="#26201b" />
             <stop offset="100%" stopColor="#101218" />
           </radialGradient>
         </defs>
 
-        {/* Portrait frame background */}
-        <rect x="4" y="4" width="192" height="212" rx="12" fill="url(#portraitBg)" />
-        <rect
-          x="4"
-          y="4"
-          width="192"
-          height="212"
-          rx="12"
-          fill="none"
-          stroke="rgba(217,167,74,0.28)"
-          strokeWidth="1.5"
-        />
+        <rect width="200" height="220" fill="url(#portraitBg)" />
 
         {/* Shoulders & Apron */}
         <path
           d="M 32 216 C 36 170 64 156 100 156 C 136 156 164 170 168 216 Z"
           fill={isBaker ? '#e5dfd3' : '#262b38'}
         />
-        {/* Baker apron straps / Café scarf */}
         {isBaker ? (
           <>
             <path d="M 70 160 L 66 216 M 130 160 L 134 216" stroke="#c5baa8" strokeWidth="6" />
@@ -113,22 +73,14 @@ function BakerPortrait({ emotion = 'neutral', isSpeaking = false, npcId = 'marce
           <path d="M 76 162 Q 100 176 124 162" fill="none" stroke="#c86d51" strokeWidth="7" strokeLinecap="round" />
         )}
 
-        {/* Neck */}
         <rect x="86" y="138" width="28" height="24" rx="8" fill="#d9a986" />
-
-        {/* Ears */}
         <circle cx="58" cy="104" r="8" fill="#d4a07c" />
         <circle cx="142" cy="104" r="8" fill="#d4a07c" />
-
-        {/* Head */}
         <ellipse cx="100" cy="102" rx="42" ry="48" fill="#e2b594" />
 
-        {/* Hair / Chef Toque */}
         {isBaker ? (
           <g>
-            {/* Side hair */}
             <path d="M 58 92 Q 56 68 74 62 L 126 62 Q 144 68 142 92 Q 134 74 100 72 Q 66 74 58 92 Z" fill="#5e5752" />
-            {/* Baker Toque Hat */}
             <path
               d="M 62 66 C 50 48 64 26 84 30 C 92 18 112 18 118 30 C 138 26 150 48 138 66 Z"
               fill="#f3efe6"
@@ -144,7 +96,6 @@ function BakerPortrait({ emotion = 'neutral', isSpeaking = false, npcId = 'marce
           />
         )}
 
-        {/* Cheeks blush on happy/impressed or flushed on annoyed */}
         {(emotion === 'happy' || emotion === 'impressed') && (
           <>
             <ellipse cx="74" cy="112" rx="8" ry="4" fill="#e07a5f" opacity="0.35" />
@@ -158,23 +109,9 @@ function BakerPortrait({ emotion = 'neutral', isSpeaking = false, npcId = 'marce
           </>
         )}
 
-        {/* Eyebrows */}
-        <path
-          d={leftBrow}
-          fill="none"
-          stroke="#403935"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-        />
-        <path
-          d={rightBrow}
-          fill="none"
-          stroke="#403935"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-        />
+        <path d={leftBrow} fill="none" stroke="#403935" strokeWidth="3.5" strokeLinecap="round" />
+        <path d={rightBrow} fill="none" stroke="#403935" strokeWidth="3.5" strokeLinecap="round" />
 
-        {/* Eyes */}
         {emotion === 'happy' ? (
           <>
             <path d="M 76 98 Q 83 92 90 98" fill="none" stroke="#1f1b18" strokeWidth="3" strokeLinecap="round" />
@@ -189,7 +126,6 @@ function BakerPortrait({ emotion = 'neutral', isSpeaking = false, npcId = 'marce
           </>
         )}
 
-        {/* Impatient half-lids */}
         {emotion === 'impatient' && (
           <>
             <line x1="75" y1="95" x2="91" y2="95" stroke="#e2b594" strokeWidth="3" />
@@ -197,10 +133,8 @@ function BakerPortrait({ emotion = 'neutral', isSpeaking = false, npcId = 'marce
           </>
         )}
 
-        {/* Nose */}
         <path d="M 100 98 Q 104 109 98 112" fill="none" stroke="#b98765" strokeWidth="2.5" strokeLinecap="round" />
 
-        {/* Baker Mustache */}
         {isBaker && (
           <path
             d="M 80 120 Q 90 112 100 117 Q 110 112 120 120 Q 111 124 100 120 Q 89 124 80 120 Z"
@@ -208,7 +142,6 @@ function BakerPortrait({ emotion = 'neutral', isSpeaking = false, npcId = 'marce
           />
         )}
 
-        {/* Mouth */}
         <path
           d={mouthPath}
           fill={emotion === 'happy' || emotion === 'impressed' ? '#7f1d1d' : 'none'}
@@ -217,9 +150,8 @@ function BakerPortrait({ emotion = 'neutral', isSpeaking = false, npcId = 'marce
           strokeLinecap="round"
         />
 
-        {/* Emotion Visual Cues */}
         {emotion === 'confused' && (
-          <text x="156" y="54" fill="#38bdf8" fontSize="26" fontWeight="bold" fontFamily="monospace">
+          <text x="156" y="54" fill="#38bdf8" fontSize="26" fontWeight="bold" fontFamily="sans-serif">
             ?
           </text>
         )}
@@ -239,9 +171,11 @@ function BakerPortrait({ emotion = 'neutral', isSpeaking = false, npcId = 'marce
       </svg>
 
       {isSpeaking && (
-        <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1 rounded-full border border-amber-400/50 bg-zinc-950/90 px-2 py-0.5 font-mono text-[10px] text-amber-300">
-          <Volume2 className="h-3 w-3 animate-pulse" />
-          <span>PARLE</span>
+        <div
+          className="absolute right-1.5 bottom-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-zinc-950"
+          title="Speaking"
+        >
+          <Volume2 className="h-3 w-3" />
         </div>
       )}
     </div>
@@ -249,141 +183,118 @@ function BakerPortrait({ emotion = 'neutral', isSpeaking = false, npcId = 'marce
 }
 
 export default function SceneView({ location, npc, npcState, isSpeaking }) {
+  const [showMenu, setShowMenu] = useState(false);
+
   const emotion = npcState?.emotion || 'neutral';
   const mood = npcState?.mood ?? 55;
   const trust = npcState?.trust ?? 40;
   const emotionMeta = EMOTION_META[emotion] || EMOTION_META.neutral;
 
   return (
-    <section
-      className="hud-panel relative overflow-hidden rounded-xl p-5"
-      style={{
-        backgroundImage: `radial-gradient(circle at 80% 15%, rgba(217,167,74,0.14), transparent 55%), linear-gradient(135deg, ${location.theme.bgFrom} 0%, ${location.theme.bgVia} 52%, ${location.theme.bgTo} 100%)`,
-      }}
-    >
-      {/* Subtle architectural bakery background motif */}
-      <div className="pointer-events-none absolute inset-0 opacity-[0.07]">
-        <svg className="h-full w-full" preserveAspectRatio="none" viewBox="0 0 800 300">
-          <path d="M 40 300 L 40 90 Q 40 30 120 30 Q 200 30 200 90 L 200 300" fill="none" stroke="#f5d08a" strokeWidth="2" />
-          <path d="M 240 300 L 240 90 Q 240 30 320 30 Q 400 30 400 90 L 400 300" fill="none" stroke="#f5d08a" strokeWidth="2" />
-          <line x1="0" y1="245" x2="800" y2="245" stroke="#f5d08a" strokeWidth="1.5" />
-        </svg>
-      </div>
+    <section className="hud-panel rounded-xl p-4">
+      <div className="flex items-center gap-4">
+        <BakerPortrait
+          emotion={emotion}
+          isSpeaking={isSpeaking}
+          npcId={npc.id}
+        />
 
-      <div className="relative z-10 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-        {/* Left: NPC Portrait + Identity */}
-        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-          <BakerPortrait
-            emotion={emotion}
-            isSpeaking={isSpeaking}
-            npcId={npc.id}
-          />
-
-          <div className="space-y-2.5">
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[11px] tracking-[0.2em] text-amber-400/90 uppercase">
-                  {location.name}
-                </span>
-                <span className="text-zinc-600">/</span>
-                <span className="font-mono text-[11px] text-zinc-400">
-                  {location.district}
-                </span>
-              </div>
-              <h1 className="font-serif text-3xl tracking-wide text-zinc-100 sm:text-4xl">
+              <h1 className="text-lg font-semibold tracking-tight text-zinc-100 sm:text-xl">
                 {npc.name}
               </h1>
               <p className="text-xs text-zinc-400">
-                {npc.role} • {location.subtitle}
+                {npc.role} · {location.subtitle}
               </p>
             </div>
 
-            {/* Emotion & Register Badges */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <span
-                className={`inline-flex items-center rounded border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase ${emotionMeta.badge}`}
+                className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${emotionMeta.cls}`}
               >
-                Mood: {emotionMeta.label}
+                {emotionMeta.label}
               </span>
-              <span className="inline-flex items-center rounded border border-zinc-700 bg-zinc-900/90 px-2.5 py-0.5 font-mono text-[11px] text-zinc-300">
-                Register:{' '}
-                <strong className="ml-1 text-amber-300 uppercase">
-                  {npc.defaultRegister}
-                </strong>
+              <span className="rounded-md bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-amber-200 uppercase">
+                {npc.defaultRegister}
               </span>
+              {location.menu?.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowMenu((v) => !v)}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                    showMenu
+                      ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
+                      : 'border-white/10 bg-white/[0.03] text-zinc-300 hover:border-white/20'
+                  }`}
+                >
+                  <UtensilsCrossed className="h-3 w-3" />
+                  Menu
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Compact Mood & Trust Bars */}
+          <div className="grid max-w-sm grid-cols-2 gap-3 pt-0.5 text-[11px]">
+            <div>
+              <div className="mb-1 flex items-center justify-between text-zinc-400">
+                <span className="inline-flex items-center gap-1">
+                  <Heart className="h-3 w-3 text-rose-400/80" />
+                  Mood
+                </span>
+                <span className="font-mono text-zinc-300 tabular-nums">{mood}%</span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    mood >= 65
+                      ? 'bg-emerald-400'
+                      : mood >= 40
+                        ? 'bg-amber-400'
+                        : 'bg-rose-500'
+                  }`}
+                  style={{ width: `${mood}%` }}
+                />
+              </div>
             </div>
 
-            {/* Mood & Trust Bars */}
-            <div className="grid max-w-xs grid-cols-2 gap-3 pt-1 font-mono text-[11px]">
-              <div>
-                <div className="mb-1 flex items-center justify-between text-zinc-400">
-                  <span className="inline-flex items-center gap-1">
-                    <Heart className="h-3 w-3 text-rose-400" />
-                    Humeur
-                  </span>
-                  <span className="tabular-nums text-zinc-200">{mood}%</span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
-                  <div
-                    className={`h-full transition-all duration-500 ${
-                      mood >= 65
-                        ? 'bg-emerald-400'
-                        : mood >= 40
-                          ? 'bg-amber-400'
-                          : 'bg-rose-500'
-                    }`}
-                    style={{ width: `${mood}%` }}
-                  />
-                </div>
+            <div>
+              <div className="mb-1 flex items-center justify-between text-zinc-400">
+                <span className="inline-flex items-center gap-1">
+                  <ShieldCheck className="h-3 w-3 text-sky-400/80" />
+                  Trust
+                </span>
+                <span className="font-mono text-zinc-300 tabular-nums">{trust}%</span>
               </div>
-
-              <div>
-                <div className="mb-1 flex items-center justify-between text-zinc-400">
-                  <span className="inline-flex items-center gap-1">
-                    <ShieldCheck className="h-3 w-3 text-sky-400" />
-                    Confiance
-                  </span>
-                  <span className="tabular-nums text-zinc-200">{trust}%</span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
-                  <div
-                    className="h-full bg-sky-400 transition-all duration-500"
-                    style={{ width: `${trust}%` }}
-                  />
-                </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className="h-full bg-sky-400 transition-all duration-300"
+                  style={{ width: `${trust}%` }}
+                />
               </div>
             </div>
           </div>
         </div>
-
-        {/* Right: Chalkboard Menu Card */}
-        {location.menu && location.menu.length > 0 && (
-          <div className="w-full rounded-lg border border-amber-500/20 bg-zinc-950/75 p-3.5 md:w-64">
-            <div className="mb-2 flex items-center justify-between border-b border-zinc-800 pb-1.5">
-              <span className="font-mono text-[10px] font-semibold tracking-[0.2em] text-amber-300/90 uppercase">
-                Ardoise du Jour
-              </span>
-              <span className="font-mono text-[10px] text-zinc-500">TARIFS</span>
-            </div>
-            <ul className="space-y-1.5 text-xs">
-              {location.menu.map((entry) => (
-                <li
-                  key={entry.item}
-                  className="flex items-center justify-between text-zinc-300"
-                >
-                  <span>{entry.item}</span>
-                  <span className="font-mono text-amber-300 tabular-nums">
-                    {entry.price.toFixed(2)} €
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2.5 border-t border-zinc-800/80 pt-2 text-[11px] leading-relaxed text-zinc-500 italic">
-              {location.ambiance}
-            </p>
-          </div>
-        )}
       </div>
+
+      {/* On-demand Menu Drawer */}
+      {showMenu && location.menu?.length > 0 && (
+        <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-white/[0.07] pt-3 text-xs sm:grid-cols-4">
+          {location.menu.map((entry) => (
+            <div
+              key={entry.item}
+              className="flex flex-col justify-between rounded-lg bg-white/[0.03] px-2.5 py-2"
+            >
+              <span className="text-zinc-200">{entry.item}</span>
+              <span className="mt-0.5 font-mono text-amber-300 tabular-nums">
+                {entry.price.toFixed(2)} €
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

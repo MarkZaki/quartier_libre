@@ -30,6 +30,7 @@ export default function App() {
 
   const [isThinking, setIsThinking] = useState(false);
   const [errorBanner, setErrorBanner] = useState(null);
+  const [mapOpen, setMapOpen] = useState(false);
 
   const demoMode = isDemoMode();
   const activeLocation =
@@ -79,72 +80,68 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0b0c10] text-[#e8e4dc]">
+    <div className="min-h-screen bg-[#0c0e13] text-[#eceae4]">
       <HudBar
         state={state}
+        activeLocation={activeLocation}
         activeMission={activeMission}
         demoMode={demoMode}
         pwa={pwa}
+        onOpenMap={() => setMapOpen(true)}
         onReset={() => {
           tts.stop();
           resetGame();
         }}
       />
 
-      <main className="mx-auto max-w-7xl px-4 py-5">
+      <main className="mx-auto flex max-w-3xl flex-col gap-3.5 px-4 py-4">
         {errorBanner && (
-          <div className="mb-4 rounded-lg border border-rose-500/40 bg-rose-950/50 px-4 py-2.5 text-xs text-rose-200">
+          <div className="rounded-xl border border-rose-500/40 bg-rose-950/50 px-4 py-2.5 text-xs text-rose-200">
             {errorBanner}
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left Rail: Neighborhood Map & Coach Note */}
-          <div className="flex flex-col gap-5 lg:col-span-4 xl:col-span-3">
-            <NeighborhoodMap
-              locations={locationsData}
-              activeLocationId={state.activeLocationId}
-              unlockedLocations={state.unlockedLocations}
-              inventory={state.inventory}
-              onSelectLocation={(id) => {
-                tts.stop();
-                selectLocation(id);
-              }}
-            />
+        <SceneView
+          location={activeLocation}
+          npc={activeNpc}
+          npcState={activeNpcState}
+          isSpeaking={tts.isSpeaking}
+        />
 
-            <CoachNoteDrawer
-              note={state.latestCoachNote}
-              activeMission={activeMission}
-              missionCompleted={missionCompleted}
-            />
-          </div>
+        <DialogueBox
+          npc={activeNpc}
+          history={locationHistory}
+          isThinking={isThinking}
+          tts={tts}
+          onRevealFrench={recordBlindfoldReveal}
+        />
 
-          {/* Main Stage: Scene, Blindfold Dialogue, Voice/Text Input */}
-          <div className="flex flex-col gap-5 lg:col-span-8 xl:col-span-9">
-            <SceneView
-              location={activeLocation}
-              npc={activeNpc}
-              npcState={activeNpcState}
-              isSpeaking={tts.isSpeaking}
-            />
+        <CoachNoteDrawer
+          note={state.latestCoachNote}
+          activeMission={activeMission}
+          missionCompleted={missionCompleted}
+        />
 
-            <DialogueBox
-              npc={activeNpc}
-              history={locationHistory}
-              isThinking={isThinking}
-              tts={tts}
-              onRevealFrench={recordBlindfoldReveal}
-            />
-
-            <VoiceInputBar
-              stt={stt}
-              disabled={isThinking}
-              onSubmit={handlePlayerSubmit}
-              onBeforeListen={() => tts.stop()}
-            />
-          </div>
-        </div>
+        <VoiceInputBar
+          stt={stt}
+          disabled={isThinking}
+          onSubmit={handlePlayerSubmit}
+          onBeforeListen={() => tts.stop()}
+        />
       </main>
+
+      <NeighborhoodMap
+        isOpen={mapOpen}
+        onClose={() => setMapOpen(false)}
+        locations={locationsData}
+        activeLocationId={state.activeLocationId}
+        unlockedLocations={state.unlockedLocations}
+        inventory={state.inventory}
+        onSelectLocation={(id) => {
+          tts.stop();
+          selectLocation(id);
+        }}
+      />
     </div>
   );
 }

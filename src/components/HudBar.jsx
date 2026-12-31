@@ -4,9 +4,8 @@ import {
   Coins,
   Zap,
   Headphones,
-  Target,
+  MapPin,
   RotateCcw,
-  Sparkles,
   CheckCircle2,
   Download,
 } from 'lucide-react';
@@ -14,9 +13,11 @@ import { formatGameTime } from '../hooks/useGameState';
 
 export default function HudBar({
   state,
+  activeLocation,
   activeMission,
   demoMode,
   pwa,
+  onOpenMap,
   onReset,
 }) {
   const [showIosHint, setShowIosHint] = useState(false);
@@ -24,108 +25,76 @@ export default function HudBar({
     activeMission && state.completedMissions.includes(activeMission.id);
 
   return (
-    <header className="hud-panel safe-top sticky top-0 z-30 border-b border-amber-500/20 px-4 py-2.5 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
-        {/* Brand & Day */}
-        <div className="flex items-center gap-3">
-          <div className="hud-slash bg-amber-500 px-3 py-1 text-xs font-bold tracking-[0.2em] text-zinc-950 uppercase">
+    <header className="safe-top sticky top-0 z-30 border-b border-white/[0.07] bg-[#0c0e13]/95 px-4 py-2.5 backdrop-blur-md">
+      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2.5">
+        {/* Left: Brand + Map Drawer Trigger */}
+        <div className="flex items-center gap-2.5">
+          <span className="text-sm font-semibold tracking-tight text-zinc-100">
             Quartier Libre
-          </div>
-          <div className="flex items-center gap-2 font-mono text-xs text-zinc-400">
-            <span className="rounded border border-zinc-700/80 bg-zinc-900/90 px-2 py-0.5 text-zinc-200">
-              JOUR {state.day}
-            </span>
-            <span
-              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] ${
-                demoMode
-                  ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-              }`}
-              title={
-                demoMode
-                  ? 'Running in built-in Mock/Demo Mode (add VITE_LLM_API_KEY in .env for live LLM)'
-                  : 'Connected to live LLM endpoint'
-              }
-            >
-              <Sparkles className="h-3 w-3" />
-              {demoMode ? 'DEMO ENGINE' : 'LIVE LLM'}
-            </span>
-          </div>
-        </div>
+          </span>
 
-        {/* Core Telemetry Stats */}
-        <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs">
-          {/* Time */}
-          <div className="flex items-center gap-1.5 rounded border border-zinc-800 bg-zinc-950/80 px-2.5 py-1.5 text-zinc-200">
-            <Clock className="h-3.5 w-3.5 text-amber-400" />
-            <span className="tabular-nums font-semibold">
-              {formatGameTime(state.timeMinutes)}
-            </span>
-          </div>
-
-          {/* Euros */}
-          <div className="flex items-center gap-1.5 rounded border border-zinc-800 bg-zinc-950/80 px-2.5 py-1.5 text-emerald-300">
-            <Coins className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="tabular-nums font-semibold">
-              {state.euros.toFixed(2)} €
-            </span>
-          </div>
-
-          {/* Energy */}
-          <div className="flex items-center gap-2 rounded border border-zinc-800 bg-zinc-950/80 px-2.5 py-1.5">
-            <Zap className="h-3.5 w-3.5 text-sky-400" />
-            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-zinc-800">
-              <div
-                className="h-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-300"
-                style={{ width: `${state.energy}%` }}
-              />
-            </div>
-            <span className="tabular-nums text-zinc-300">{state.energy}</span>
-          </div>
-
-          {/* Listening Streak */}
-          <div
-            className="flex items-center gap-1.5 rounded border border-zinc-800 bg-zinc-950/80 px-2.5 py-1.5 text-amber-200"
-            title="Blindfold Listening Streak — reply without revealing French to build your streak"
+          <button
+            type="button"
+            onClick={onOpenMap}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors hover:border-amber-400/40 hover:bg-white/[0.07]"
           >
-            <Headphones className="h-3.5 w-3.5 text-amber-400" />
-            <span className="tabular-nums font-semibold">
-              {state.listeningStreak}
+            <MapPin className="h-3.5 w-3.5 text-amber-400" />
+            <span>{activeLocation?.name || 'Map'}</span>
+          </button>
+
+          {demoMode && (
+            <span
+              className="hidden rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300/90 sm:inline"
+              title="Running in local Demo Mode. Add VITE_LLM_API_KEY in .env for live LLM."
+            >
+              Demo
             </span>
-          </div>
+          )}
         </div>
 
-        {/* Mission Badge & Reset */}
-        <div className="flex items-center gap-2">
-          {activeMission && (
-            <div
-              className={`flex items-center gap-2 rounded border px-3 py-1.5 text-xs ${
-                missionDone
-                  ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-200'
-                  : 'border-amber-500/30 bg-amber-950/25 text-amber-100'
-              }`}
-            >
-              {missionDone ? (
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-              ) : (
-                <Target className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-              )}
-              <span className="font-medium tracking-wide">
-                {missionDone ? 'Mission Complete: ' : 'Mission: '}
-                <strong className="font-semibold">{activeMission.title}</strong>
-              </span>
-            </div>
+        {/* Center: Clean Numeric Telemetry */}
+        <div className="flex items-center gap-3 font-mono text-xs text-zinc-300">
+          <span className="inline-flex items-center gap-1 tabular-nums" title="In-game time">
+            <Clock className="h-3.5 w-3.5 text-zinc-500" />
+            {formatGameTime(state.timeMinutes)}
+          </span>
+          <span
+            className="inline-flex items-center gap-1 text-emerald-300 tabular-nums"
+            title="Euros"
+          >
+            <Coins className="h-3.5 w-3.5 text-emerald-400/80" />
+            {state.euros.toFixed(2)}€
+          </span>
+          <span className="inline-flex items-center gap-1 tabular-nums" title="Energy">
+            <Zap className="h-3.5 w-3.5 text-sky-400/80" />
+            {state.energy}
+          </span>
+          <span
+            className="inline-flex items-center gap-1 text-amber-200 tabular-nums"
+            title="Blindfold Listening Streak"
+          >
+            <Headphones className="h-3.5 w-3.5 text-amber-400/80" />
+            {state.listeningStreak}
+          </span>
+        </div>
+
+        {/* Right: Mission Done + Install + Reset */}
+        <div className="flex items-center gap-1.5">
+          {missionDone && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-emerald-300">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Done
+            </span>
           )}
 
           {pwa?.canPromptInstall && (
             <button
               type="button"
               onClick={() => pwa.promptInstall()}
-              className="inline-flex items-center gap-1.5 rounded border border-amber-500/50 bg-amber-500/15 px-2.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
-              title="Install Quartier Libre as an app on your device"
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-500/25"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>Install</span>
+              Install
             </button>
           )}
 
@@ -133,30 +102,29 @@ export default function HudBar({
             <button
               type="button"
               onClick={() => setShowIosHint((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/20"
-              title="How to install on iPhone/iPad"
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-500/20"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>Install</span>
+              Install
             </button>
           )}
 
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-zinc-900/90 px-2.5 py-1.5 text-xs text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-100"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-zinc-400 transition-colors hover:border-white/20 hover:text-zinc-100"
             title="Reset saved progress"
+            aria-label="Reset saved progress"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Reset</span>
           </button>
         </div>
       </div>
 
       {showIosHint && (
-        <div className="mx-auto mt-2 max-w-7xl rounded-lg border border-amber-500/30 bg-zinc-950/90 px-3 py-2 font-mono text-[11px] text-amber-200">
-          On iPhone/iPad Safari: tap the <strong>Share</strong> icon, then choose{' '}
-          <strong>Add to Home Screen</strong> to install Quartier Libre.
+        <div className="mx-auto mt-2 max-w-3xl rounded-lg border border-amber-500/30 bg-zinc-950 px-3 py-2 text-xs text-amber-200">
+          On iPhone/iPad Safari: tap <strong>Share</strong>, then{' '}
+          <strong>Add to Home Screen</strong>.
         </div>
       )}
     </header>

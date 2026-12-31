@@ -9,8 +9,7 @@ import {
   MessageSquare,
   VolumeX,
   HelpCircle,
-  Lightbulb,
-  Quote,
+  X,
 } from 'lucide-react';
 
 export default function DialogueBox({
@@ -20,9 +19,9 @@ export default function DialogueBox({
   tts,
   onRevealFrench,
 }) {
-  const [activeTab, setActiveTab] = useState('dialogue'); // 'dialogue' | 'explain'
   const [frenchRevealed, setFrenchRevealed] = useState(false);
   const [showEnglish, setShowEnglish] = useState(false);
+  const [showExplain, setShowExplain] = useState(false);
   const [textMode, setTextMode] = useState('spoken'); // 'spoken' | 'textbook'
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [showTranscriptLog, setShowTranscriptLog] = useState(false);
@@ -36,19 +35,18 @@ export default function DialogueBox({
       : latestNpcTurn.textbook
     : '';
 
-  // Support older localStorage turns seamlessly
   const explanation =
     latestNpcTurn?.explanation ||
     (latestNpcTurn?.id?.startsWith('init-') ? npc?.openingLine?.explanation : null);
 
-  // Re-engage Blindfold Mode, return to Dialogue tab, & auto-speak on new NPC turns
+  // Strictly reset to Blindfold Mode (and close Explain/English) on every new NPC turn
   useEffect(() => {
     if (!latestNpcTurn) return;
     if (lastSpokenIdRef.current !== latestNpcTurn.id) {
       lastSpokenIdRef.current = latestNpcTurn.id;
-      setActiveTab('dialogue');
       setFrenchRevealed(false);
       setShowEnglish(false);
+      setShowExplain(false);
       if (autoSpeak && tts.isSupported) {
         const lineToSpeak =
           textMode === 'spoken' ? latestNpcTurn.spoken : latestNpcTurn.textbook;
@@ -66,9 +64,10 @@ export default function DialogueBox({
     }
   };
 
-  const handleOpenExplainTab = () => {
-    setActiveTab('explain');
-    if (!frenchRevealed) {
+  const handleToggleExplain = () => {
+    const next = !showExplain;
+    setShowExplain(next);
+    if (next && !frenchRevealed) {
       setFrenchRevealed(true);
       onRevealFrench?.();
     }
@@ -80,65 +79,37 @@ export default function DialogueBox({
   };
 
   return (
-    <section className="hud-panel flex flex-col gap-4 rounded-xl p-5">
-      {/* Top Bar: Tabs (Dialogue | Explain) + Mode Switch + Auto-TTS */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/90 pb-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Primary Tab Switcher */}
-          <div
-            className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-0.5 font-mono text-[11px]"
-            role="tablist"
-            aria-label="Dialogue view mode"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'dialogue'}
-              onClick={() => setActiveTab('dialogue')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold transition ${
-                activeTab === 'dialogue'
-                  ? 'bg-zinc-800 text-zinc-100'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-              Dialogue
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'explain'}
-              disabled={isThinking}
-              onClick={handleOpenExplainTab}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold transition disabled:opacity-40 ${
-                activeTab === 'explain'
-                  ? 'bg-amber-500/20 text-amber-200'
-                  : 'text-zinc-400 hover:text-amber-200'
-              }`}
-            >
-              <HelpCircle className="h-3.5 w-3.5" />
-              Explain &amp; Translate
-            </button>
-          </div>
-
-          <span className="hidden rounded border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-[10px] text-zinc-400 sm:inline-block">
-            {frenchRevealed ? 'TEXT VISIBLE' : 'BLINDFOLD MODE'}
+    <section className="hud-panel flex flex-col gap-3.5 rounded-xl p-4 sm:p-5">
+      {/* Calm Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-zinc-400">
+            {frenchRevealed ? 'Transcript visible' : 'Blindfold Mode'}
           </span>
+          {history.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setShowTranscriptLog((v) => !v)}
+              className="rounded-md px-2 py-0.5 text-xs text-zinc-400 transition-colors hover:bg-white/[0.05] hover:text-zinc-200"
+            >
+              {showTranscriptLog ? 'Hide history' : `History (${history.length})`}
+            </button>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Spoken vs Textbook Segmented Toggle */}
+        <div className="flex items-center gap-2">
+          {/* Spoken vs Textbook */}
           <div
-            className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-0.5 font-mono text-[11px]"
+            className="inline-flex rounded-lg border border-white/10 bg-[#0d1017] p-0.5 text-xs"
             role="group"
-            aria-label="French register variant"
+            aria-label="French style"
           >
             <button
               type="button"
               onClick={() => setTextMode('spoken')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${
                 textMode === 'spoken'
-                  ? 'bg-amber-500/20 text-amber-200'
+                  ? 'bg-white/10 text-zinc-100'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
@@ -148,9 +119,9 @@ export default function DialogueBox({
             <button
               type="button"
               onClick={() => setTextMode('textbook')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${
                 textMode === 'textbook'
-                  ? 'bg-sky-500/20 text-sky-200'
+                  ? 'bg-white/10 text-zinc-100'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
@@ -165,36 +136,26 @@ export default function DialogueBox({
               if (autoSpeak) tts.stop();
               setAutoSpeak((v) => !v);
             }}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-[11px] transition ${
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
               autoSpeak
-                ? 'border-zinc-700 bg-zinc-900 text-zinc-200'
-                : 'border-zinc-800 bg-zinc-950 text-zinc-500'
+                ? 'border-white/10 bg-white/[0.04] text-amber-300'
+                : 'border-white/[0.07] bg-transparent text-zinc-500'
             }`}
-            title="Toggle automatic TTS playback on new NPC replies"
+            title={autoSpeak ? 'Auto-play voice: ON' : 'Auto-play voice: OFF'}
+            aria-label="Toggle auto-play voice"
           >
             {autoSpeak ? (
-              <Volume2 className="h-3.5 w-3.5 text-amber-400" />
+              <Volume2 className="h-4 w-4" />
             ) : (
-              <VolumeX className="h-3.5 w-3.5" />
+              <VolumeX className="h-4 w-4" />
             )}
-            <span className="hidden sm:inline">Auto-TTS</span>
           </button>
-
-          {history.length > 1 && (
-            <button
-              type="button"
-              onClick={() => setShowTranscriptLog((v) => !v)}
-              className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 font-mono text-[11px] text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-200"
-            >
-              {showTranscriptLog ? 'Hide Log' : `Log (${history.length})`}
-            </button>
-          )}
         </div>
       </div>
 
-      {/* Collapsible Conversation History */}
+      {/* Optional Conversation Log */}
       {showTranscriptLog && (
-        <div className="max-h-40 space-y-2 overflow-y-auto rounded-lg border border-zinc-800/80 bg-zinc-950/70 p-3 text-xs">
+        <div className="max-h-40 space-y-2 overflow-y-auto rounded-lg border border-white/[0.07] bg-[#0d1017] p-3 text-xs">
           {history.slice(0, -1).map((entry) => (
             <div
               key={entry.id}
@@ -202,15 +163,14 @@ export default function DialogueBox({
                 entry.role === 'player' ? 'items-end text-right' : 'items-start'
               }`}
             >
-              <span className="font-mono text-[10px] text-zinc-500">
-                {entry.role === 'player' ? 'VOUS' : npc.name.toUpperCase()} •{' '}
-                {entry.timestamp}
+              <span className="text-[11px] text-zinc-500">
+                {entry.role === 'player' ? 'You' : npc.name} · {entry.timestamp}
               </span>
               <p
-                className={`max-w-[85%] rounded-md px-2.5 py-1.5 ${
+                className={`max-w-[85%] rounded-lg px-3 py-1.5 leading-relaxed ${
                   entry.role === 'player'
                     ? 'bg-amber-500/15 text-amber-100'
-                    : 'bg-zinc-900 text-zinc-300'
+                    : 'bg-white/[0.05] text-zinc-300'
                 }`}
               >
                 {entry.role === 'player'
@@ -224,131 +184,177 @@ export default function DialogueBox({
         </div>
       )}
 
-      {/* TAB 1: DIALOGUE (BLINDFOLD MODE) */}
-      {activeTab === 'dialogue' ? (
-        <div className="relative min-h-[104px] rounded-xl border border-zinc-800/90 bg-zinc-950/70 p-4 sm:p-5">
-          {isThinking ? (
-            <div className="flex items-center gap-3 py-4 font-mono text-sm text-amber-300/90">
-              <span className="inline-flex gap-1">
-                <span className="h-2 w-2 animate-bounce rounded-full bg-amber-400 [animation-delay:-0.2s]" />
-                <span className="h-2 w-2 animate-bounce rounded-full bg-amber-400 [animation-delay:-0.1s]" />
-                <span className="h-2 w-2 animate-bounce rounded-full bg-amber-400" />
-              </span>
-              <span>{npc.name} is reacting...</span>
-            </div>
-          ) : (
-            <>
-              <p
-                className={`font-serif text-2xl leading-relaxed tracking-wide text-zinc-100 sm:text-[26px] ${
-                  frenchRevealed ? 'blindfold-clear' : 'blindfold-blur opacity-65'
-                }`}
-              >
-                “{activeFrenchText}”
+      {/* Main Dialogue Stage — Stable Height, Crisp Inter Font */}
+      <div className="relative flex min-h-[112px] flex-col justify-center rounded-xl border border-white/[0.07] bg-[#0d1017] px-5 py-4">
+        {isThinking ? (
+          <p className="text-sm text-zinc-400">{npc.name} is replying...</p>
+        ) : (
+          <>
+            <p
+              className={`text-lg leading-relaxed font-medium text-zinc-100 sm:text-[20px] ${
+                frenchRevealed ? 'blindfold-clear' : 'blindfold-blur opacity-55'
+              }`}
+            >
+              “{activeFrenchText}”
+            </p>
+
+            {!frenchRevealed && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl px-4 text-center">
+                <span className="rounded-full border border-white/10 bg-[#13161f]/95 px-3.5 py-1.5 text-xs font-medium text-zinc-300 shadow-md">
+                  Listen first — or click Reveal French
+                </span>
+              </div>
+            )}
+
+            {showEnglish && !showExplain && latestNpcTurn?.english && (
+              <p className="mt-3 border-t border-white/[0.07] pt-2.5 text-sm leading-relaxed text-zinc-400">
+                {latestNpcTurn.english}
               </p>
+            )}
+          </>
+        )}
+      </div>
 
-              {!frenchRevealed && (
-                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center rounded-xl bg-zinc-950/35 px-4 text-center">
-                  <span className="rounded-full border border-amber-500/35 bg-zinc-950/90 px-3 py-1 font-mono text-[11px] text-amber-200 shadow-lg">
-                    Blindfold Mode — Listen first, then respond or reveal
-                  </span>
-                </div>
-              )}
+      {/* Controls Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={isThinking || !tts.isSupported}
+            onClick={() => handleReplay(1.0)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/25 disabled:opacity-40"
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            Replay
+          </button>
 
-              {showEnglish && latestNpcTurn?.english && (
-                <div className="mt-3 border-t border-zinc-800/90 pt-2.5 text-sm text-zinc-400 italic">
-                  <span className="mr-2 font-mono text-[10px] not-italic tracking-wider text-zinc-500 uppercase">
-                    EN
-                  </span>
-                  {latestNpcTurn.english}
-                </div>
-              )}
-            </>
-          )}
+          <button
+            type="button"
+            disabled={isThinking || !tts.isSupported}
+            onClick={() => handleReplay(0.75)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.07] disabled:opacity-40"
+          >
+            <Gauge className="h-3.5 w-3.5 text-sky-400" />
+            0.75x
+          </button>
         </div>
-      ) : (
-        /* TAB 2: EXPLAIN & TRANSLATE BREAKDOWN */
-        <div className="space-y-4 rounded-xl border border-amber-500/25 bg-zinc-950/80 p-4 sm:p-5">
-          {/* What he said: Spoken vs Textbook + Translation */}
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.18em] text-amber-300 uppercase">
-              <Quote className="h-3.5 w-3.5" />
-              <span>What {npc.name.split(' ')[0]} Said &amp; Translation</span>
-            </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
-                <span className="font-mono text-[10px] tracking-wider text-amber-300/90 uppercase">
-                  Spoken French
-                </span>
-                <p className="mt-1 font-serif text-lg leading-snug text-zinc-100">
-                  “{latestNpcTurn?.spoken}”
-                </p>
-              </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={isThinking}
+            onClick={handleRevealFrench}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.07] disabled:opacity-40"
+          >
+            {frenchRevealed ? (
+              <>
+                <EyeOff className="h-3.5 w-3.5" />
+                Hide
+              </>
+            ) : (
+              <>
+                <Eye className="h-3.5 w-3.5" />
+                Reveal French
+              </>
+            )}
+          </button>
 
-              <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
-                <span className="font-mono text-[10px] tracking-wider text-sky-300/90 uppercase">
-                  Textbook French
-                </span>
-                <p className="mt-1 font-serif text-lg leading-snug text-zinc-200">
-                  “{latestNpcTurn?.textbook}”
-                </p>
-              </div>
-            </div>
+          <button
+            type="button"
+            disabled={isThinking}
+            onClick={() => setShowEnglish((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 ${
+              showEnglish
+                ? 'border-sky-500/40 bg-sky-500/15 text-sky-200'
+                : 'border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/[0.07]'
+            }`}
+          >
+            <Languages className="h-3.5 w-3.5" />
+            English
+          </button>
 
-            <div className="rounded-lg border border-zinc-800/80 bg-zinc-900/40 px-3.5 py-2.5 text-sm text-zinc-200">
-              <span className="mr-2 font-mono text-[10px] tracking-wider text-zinc-400 uppercase">
-                English
-              </span>
+          <button
+            type="button"
+            disabled={isThinking}
+            onClick={handleToggleExplain}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 ${
+              showExplain
+                ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
+                : 'border-white/10 bg-white/[0.03] text-zinc-300 hover:border-amber-500/35 hover:text-amber-200'
+            }`}
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            Explain
+          </button>
+        </div>
+      </div>
+
+      {/* Strictly On-Demand Explain & Translate Panel */}
+      {showExplain && !isThinking && (
+        <div className="space-y-3.5 rounded-xl border border-amber-500/25 bg-[#0d1017] p-4 text-sm">
+          <div className="flex items-center justify-between border-b border-white/[0.07] pb-2.5">
+            <span className="text-xs font-semibold text-amber-200">
+              Translation &amp; Explanation
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowExplain(false)}
+              className="rounded p-1 text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-200"
+              aria-label="Close explanation"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-zinc-400">Translation</p>
+            <p className="text-sm leading-relaxed text-zinc-100">
               {latestNpcTurn?.english}
-            </div>
+            </p>
+            {latestNpcTurn?.spoken !== latestNpcTurn?.textbook && (
+              <p className="text-xs text-zinc-400">
+                <span className="text-zinc-500">Textbook French:</span>{' '}
+                {latestNpcTurn?.textbook}
+              </p>
+            )}
           </div>
 
-          {/* Conveyed Meaning & Why He Said It Like That */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border border-emerald-500/20 bg-emerald-950/20 p-3.5">
-              <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-wider text-emerald-300 uppercase">
-                <Languages className="h-3.5 w-3.5" />
-                <span>Conveyed Meaning (Subtext &amp; Tone)</span>
-              </div>
-              <p className="text-xs leading-relaxed text-zinc-200">
-                {explanation?.conveyed_meaning ||
-                  latestNpcTurn?.english ||
-                  'Listen for the tone and politeness cues in his response.'}
+            <div className="rounded-lg bg-white/[0.03] p-3">
+              <p className="mb-1 text-xs font-semibold text-emerald-300">
+                Conveyed Meaning
+              </p>
+              <p className="text-xs leading-relaxed text-zinc-300">
+                {explanation?.conveyed_meaning || latestNpcTurn?.english}
               </p>
             </div>
 
-            <div className="rounded-lg border border-amber-500/20 bg-amber-950/20 p-3.5">
-              <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-wider text-amber-300 uppercase">
-                <Lightbulb className="h-3.5 w-3.5" />
-                <span>Why He Said It Like That</span>
-              </div>
-              <p className="text-xs leading-relaxed text-zinc-200">
+            <div className="rounded-lg bg-white/[0.03] p-3">
+              <p className="mb-1 text-xs font-semibold text-amber-300">
+                Why He Said It Like That
+              </p>
+              <p className="text-xs leading-relaxed text-zinc-300">
                 {explanation?.why_said_like_that ||
-                  'Compare the Spoken and Textbook versions above to spot everyday French contractions, dropped "ne", and politeness markers.'}
+                  'Compare the Spoken and Textbook forms to notice natural French contractions and politeness markers.'}
               </p>
             </div>
           </div>
 
-          {/* Key Phrases Breakdown */}
           {explanation?.key_phrases?.length > 0 && (
-            <div className="space-y-2 border-t border-zinc-800/80 pt-3">
-              <div className="font-mono text-[10px] font-semibold tracking-[0.18em] text-zinc-400 uppercase">
-                Key Phrases Breakdown
-              </div>
+            <div className="space-y-1.5 pt-1">
+              <p className="text-xs font-medium text-zinc-400">Key Phrases</p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {explanation.key_phrases.map((item) => (
                   <div
                     key={item.phrase}
-                    className="rounded-lg border border-zinc-800/90 bg-zinc-900/60 p-2.5 text-xs"
+                    className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5 text-xs"
                   >
-                    <div className="flex flex-wrap items-baseline justify-between gap-1">
-                      <span className="font-semibold text-amber-200">
-                        « {item.phrase} »
-                      </span>
-                      <span className="text-zinc-300">{item.meaning}</span>
-                    </div>
+                    <span className="font-semibold text-amber-200">
+                      “{item.phrase}”
+                    </span>{' '}
+                    <span className="text-zinc-300">— {item.meaning}</span>
                     {item.note && (
-                      <p className="mt-1 text-[11px] leading-snug text-zinc-400">
+                      <p className="mt-1 leading-snug text-zinc-400">
                         {item.note}
                       </p>
                     )}
@@ -358,98 +364,6 @@ export default function DialogueBox({
             </div>
           )}
         </div>
-      )}
-
-      {/* Blindfold & Audio Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={isThinking || !tts.isSupported}
-            onClick={() => handleReplay(1.0)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-40"
-          >
-            <Volume2 className="h-3.5 w-3.5" />
-            Replay (1.0x)
-          </button>
-
-          <button
-            type="button"
-            disabled={isThinking || !tts.isSupported}
-            onClick={() => handleReplay(0.75)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-500 hover:bg-zinc-800 disabled:opacity-40"
-          >
-            <Gauge className="h-3.5 w-3.5 text-sky-400" />
-            Slow (0.75x)
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {activeTab === 'dialogue' && (
-            <>
-              <button
-                type="button"
-                disabled={isThinking}
-                onClick={handleRevealFrench}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                  frenchRevealed
-                    ? 'border-zinc-700 bg-zinc-800 text-zinc-200'
-                    : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-amber-500/50 hover:text-amber-200'
-                }`}
-              >
-                {frenchRevealed ? (
-                  <>
-                    <EyeOff className="h-3.5 w-3.5" />
-                    Hide French
-                  </>
-                ) : (
-                  <>
-                    <Eye className="h-3.5 w-3.5" />
-                    Reveal French
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                disabled={isThinking}
-                onClick={() => setShowEnglish((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                  showEnglish
-                    ? 'border-sky-500/40 bg-sky-950/50 text-sky-200'
-                    : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
-                }`}
-              >
-                <Languages className="h-3.5 w-3.5" />
-                {showEnglish ? 'Hide English' : 'Peek English'}
-              </button>
-            </>
-          )}
-
-          <button
-            type="button"
-            disabled={isThinking}
-            onClick={() =>
-              activeTab === 'explain'
-                ? setActiveTab('dialogue')
-                : handleOpenExplainTab()
-            }
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-              activeTab === 'explain'
-                ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
-                : 'border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-amber-500/40 hover:text-amber-200'
-            }`}
-          >
-            <HelpCircle className="h-3.5 w-3.5" />
-            {activeTab === 'explain' ? 'Back to Dialogue' : 'Explain'}
-          </button>
-        </div>
-      </div>
-
-      {!tts.isSupported && (
-        <p className="font-mono text-[11px] text-zinc-500">
-          Browser speech synthesis unavailable—use Reveal French to read dialogue.
-        </p>
       )}
     </section>
   );

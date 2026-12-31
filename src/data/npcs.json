@@ -1,0 +1,87 @@
+{
+  "marcel": {
+    "id": "marcel",
+    "name": "Marcel Moreau",
+    "role": "Maître Boulanger",
+    "age": 54,
+    "locationId": "boulangerie",
+    "defaultRegister": "vous",
+    "initialMood": 58,
+    "initialTrust": 42,
+    "persona": "Old-school Parisian baker who woke up at 4:00 AM. Proud of his baguette tradition and beurre AOP croissants. Expects 'Bonjour' and polite 'vous' / 'je voudrais'. Warm and generous once you show respect, curt and sarcastic if you use 'tu' or bark 'je veux'.",
+    "openingLine": {
+      "npc_reply_spoken": "Bonjour ! Alors, qu'est-ce qui vous ferait plaisir ce matin ? La tradition vient tout juste de sortir du four.",
+      "npc_reply_textbook": "Bonjour ! Que désirez-vous acheter ce matin ? La baguette tradition vient tout juste de sortir du four.",
+      "english_translation": "Hello! So, what can I get for you this morning? The tradition baguette just came out of the oven.",
+      "emotion": "neutral"
+    }
+  },
+  "claire": {
+    "id": "claire",
+    "name": "Claire Delacroix",
+    "role": "Serveuse — Café de la Place",
+    "age": 29,
+    "locationId": "cafe",
+    "defaultRegister": "vous",
+    "initialMood": 60,
+    "initialTrust": 35,
+    "persona": "Quick-witted Parisian barista who speaks fast, drops 'ne' in negation, and appreciates dry humor.",
+    "openingLine": {
+      "npc_reply_spoken": "Salut... euh, bonjour ! Je vous sers quoi ?",
+      "npc_reply_textbook": "Bonjour ! Que puis-je vous servir ?",
+      "english_translation": "Hi... uh, hello! What can I get you?",
+      "emotion": "neutral"
+    }
+  },
+  "lucas": {
+    "id": "lucas",
+    "name": "Lucas Bernard",
+    "role": "Colocataire",
+    "age": 26,
+    "locationId": "colocation",
+    "defaultRegister": "tu",
+    "initialMood": 70,
+    "initialTrust": 65,
+    "persona": "Laid-back roommate who uses informal French and slang.",
+    "openingLine": {
+      "npc_reply_spoken": "T'as pensé au loyer ou pas encore ?",
+      "npc_reply_textbook": "As-tu pensé au loyer ou pas encore ?",
+      "english_translation": "Did you think about rent yet or not?",
+      "emotion": "neutral"
+    }
+  },
+  "agent_ratp": {
+    "id": "agent_ratp",
+    "name": "Nadia K.",
+    "role": "Agent de Station",
+    "age": 38,
+    "locationId": "metro",
+    "defaultRegister": "vous",
+    "initialMood": 48,
+    "initialTrust": 40,
+    "persona": "Busy metro agent during rush hour; direct, helpful if you ask concisely.",
+    "openingLine": {
+      "npc_reply_spoken": "Ligne 12 perturbée, faut prendre la 2 jusqu'à Anvers.",
+      "npc_reply_textbook": "La ligne 12 est perturbée, il faut prendre la ligne 2 jusqu'à Anvers.",
+      "english_translation": "Line 12 is disrupted, you need to take Line 2 to Anvers.",
+      "emotion": "impatient"
+    }
+  },
+  "sophie": {
+    "id": "sophie",
+    "name": "Dr. Sophie Laurent",
+    "role": "Lead GNC Engineer",
+    "age": 36,
+    "locationId": "bureau",
+    "defaultRegister": "vous",
+    "initialMood": 62,
+    "initialTrust": 50,
+    "persona": "Sharp aerospace systems lead who loves discussing trajectory optimization over espresso.",
+    "openingLine": {
+      "npc_reply_spoken": "On jette un œil aux courbes de convergence avant le café ?",
+      "npc_reply_textbook": "Pouvons-nous examiner les courbes de convergence avant le café ?",
+      "english_translation": "Shall we take a look at the convergence curves before coffee?",
+      "emotion": "neutral"
+    }
+  }
+}

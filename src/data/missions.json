@@ -1,0 +1,25 @@
+[
+  {
+    "id": "morning_boulangerie",
+    "title": "Morning Provisions",
+    "locationId": "boulangerie",
+    "summary": "Greet Marcel politely ('vous'), order a baguette tradition and a croissant, and pay without ruffling his feathers.",
+    "hints": [
+      "Start with 'Bonjour monsieur'",
+      "Use 'Je voudrais...' instead of 'Je veux...'",
+      "Wrap up with 'Merci, bonne journée !' when paying"
+    ],
+    "rewardText": "Unlocks Le Café + Breakfast Boost"
+  },
+  {
+    "id": "cafe_overhear",
+    "title": "Terrace Chatter",
+    "locationId": "cafe",
+    "summary": "Order an espresso at Café de la Place and catch Claire's spoken idioms.",
+    "hints": [
+      "Listen for dropped 'ne' negations",
+      "Use 'Un allongé, s'il vous plaît'"
+    ],
+    "rewardText": "Phase 2 Preview"
+  }
+]

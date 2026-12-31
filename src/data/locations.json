@@ -1,0 +1,105 @@
+[
+  {
+    "id": "boulangerie",
+    "name": "La Boulangerie",
+    "subtitle": "Boulangerie-Pâtisserie Moreau",
+    "district": "Rue des Martyrs",
+    "unlockedByDefault": true,
+    "npcId": "marcel",
+    "timeCostMinutes": 10,
+    "registerExpected": "vous",
+    "theme": {
+      "accent": "#d9a74a",
+      "bgFrom": "#1e1610",
+      "bgVia": "#151214",
+      "bgTo": "#0d0e13"
+    },
+    "ambiance": "Warm flour dust, crusty sourdough, and the sharp clink of morning espresso cups.",
+    "menu": [
+      { "item": "Baguette tradition", "price": 1.3 },
+      { "item": "Croissant au beurre", "price": 1.4 },
+      { "item": "Pain au chocolat", "price": 1.5 },
+      { "item": "Éclair au café", "price": 3.2 }
+    ],
+    "unlockHint": null
+  },
+  {
+    "id": "cafe",
+    "name": "Le Café",
+    "subtitle": "Café de la Place",
+    "district": "Place Saint-Georges",
+    "unlockedByDefault": false,
+    "npcId": "claire",
+    "timeCostMinutes": 15,
+    "registerExpected": "vous",
+    "theme": {
+      "accent": "#c86d51",
+      "bgFrom": "#1c1315",
+      "bgVia": "#141117",
+      "bgTo": "#0c0d12"
+    },
+    "ambiance": "Zinc counter, terrace chatter, and rapid-fire Parisian idioms.",
+    "menu": [
+      { "item": "Un allongé", "price": 2.8 },
+      { "item": "Un noisette", "price": 2.6 }
+    ],
+    "unlockHint": "Complete your morning mission at La Boulangerie to unlock Le Café (Phase 2)."
+  },
+  {
+    "id": "colocation",
+    "name": "La Colocation",
+    "subtitle": "Appartement 4B",
+    "district": "Rue de la Fontaine",
+    "unlockedByDefault": false,
+    "npcId": "lucas",
+    "timeCostMinutes": 20,
+    "registerExpected": "tu",
+    "theme": {
+      "accent": "#5b8fa8",
+      "bgFrom": "#10171f",
+      "bgVia": "#12141b",
+      "bgTo": "#0b0c10"
+    },
+    "ambiance": "Creaky parquet floors, stacked vinyls, and casual 'tu' roommate negotiations.",
+    "menu": [],
+    "unlockHint": "Locked in Phase 1 MVP — coming soon with roommate chores & evening plans."
+  },
+  {
+    "id": "metro",
+    "name": "Le Métro / Rue",
+    "subtitle": "Station Pigalle — Ligne 12",
+    "district": "Boulevard de Clichy",
+    "unlockedByDefault": false,
+    "npcId": "agent_ratp",
+    "timeCostMinutes": 10,
+    "registerExpected": "vous",
+    "theme": {
+      "accent": "#4d9a7a",
+      "bgFrom": "#0f1a17",
+      "bgVia": "#111519",
+      "bgTo": "#0b0c10"
+    },
+    "ambiance": "Tile echoes, turnstiles, and sudden transit delays.",
+    "menu": [],
+    "unlockHint": "Locked in Phase 1 MVP — coming soon with timed directional prompts."
+  },
+  {
+    "id": "bureau",
+    "name": "Le Bureau / Lab",
+    "subtitle": "Atelier Systèmes & GNC",
+    "district": "Quartier Opéra",
+    "unlockedByDefault": false,
+    "npcId": "sophie",
+    "timeCostMinutes": 30,
+    "registerExpected": "vous",
+    "theme": {
+      "accent": "#8e7cc3",
+      "bgFrom": "#161321",
+      "bgVia": "#12121a",
+      "bgTo": "#0b0c10"
+    },
+    "ambiance": "Whiteboards, espresso machines, and technical French coffee chats.",
+    "menu": [],
+    "unlockHint": "Locked in Phase 1 MVP — unlockable technical & interview scenarios."
+  }
+]

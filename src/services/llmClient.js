@@ -781,6 +781,14 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
   };
 }
 
+const GEMINI_FALLBACK_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3.0-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+];
+
 async function callGeminiDirect({
   apiKey,
   model,
@@ -827,32 +835,48 @@ async function callGeminiDirect({
     },
   ];
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents,
-      generationConfig: {
-        temperature: 0.7,
-        responseMimeType: 'application/json',
-      },
-    }),
+  const payload = JSON.stringify({
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    contents,
+    generationConfig: {
+      temperature: 0.7,
+      responseMimeType: 'application/json',
+    },
   });
 
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(`Gemini API error (${response.status}): ${errText.slice(0, 180)}`);
+  const modelsToTry = Array.from(
+    new Set([model, ...GEMINI_FALLBACK_MODELS].filter(Boolean))
+  );
+
+  let lastStatus = 503;
+  let lastErr = '';
+
+  for (const candidate of modelsToTry) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      candidate
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: payload,
+    });
+
+    if (response.ok) {
+      const data = await response.json();
+      const content = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (content) return content;
+      continue;
+    }
+
+    lastStatus = response.status;
+    lastErr = await response.text().catch(() => '');
+    if (![404, 429, 500, 503].includes(response.status)) {
+      break;
+    }
   }
 
-  const data = await response.json();
-  const content = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!content) throw new Error('Empty response from Gemini API.');
-  return content;
+  throw new Error(`Gemini API error (${lastStatus}): ${lastErr.slice(0, 180)}`);
 }
 
 export async function sendTurnToLLM({

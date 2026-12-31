@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quartier-libre-v1';
+const CACHE_NAME = 'quartier-libre-v2';
 const PRECACHE_URLS = [
   '/',
   '/index.html',

@@ -8,6 +8,23 @@ function localApiProxyPlugin() {
     name: 'local-api-chat-proxy',
     configureServer(server) {
       server.middlewares.use('/api/chat', async (req, res) => {
+        const wrappedRes = {
+          status(code) {
+            res.statusCode = code;
+            return this;
+          },
+          json(payload) {
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify(payload));
+            return this;
+          },
+        };
+
+        if (req.method === 'GET') {
+          await chatHandler(req, wrappedRes);
+          return;
+        }
+
         if (req.method !== 'POST') {
           res.statusCode = 405;
           res.end(JSON.stringify({ error: 'Method not allowed' }));
@@ -24,18 +41,6 @@ function localApiProxyPlugin() {
           } catch {
             req.body = {};
           }
-
-          const wrappedRes = {
-            status(code) {
-              res.statusCode = code;
-              return this;
-            },
-            json(payload) {
-              res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify(payload));
-              return this;
-            },
-          };
 
           await chatHandler(req, wrappedRes);
         });

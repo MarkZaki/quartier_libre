@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import locationsData from './data/locations.json';
 import npcsData from './data/npcs.json';
 import missionsData from './data/missions.json';
@@ -7,7 +7,11 @@ import { useSpeechToText } from './hooks/useSpeechToText';
 import { useAudioRecorder } from './hooks/useAudioRecorder';
 import { useTextToSpeech } from './hooks/useTextToSpeech';
 import { usePwaInstall } from './hooks/usePwaInstall';
-import { sendTurnToLLM, getEngineMode } from './services/llmClient';
+import {
+  sendTurnToLLM,
+  getEngineMode,
+  checkServerGeminiStatus,
+} from './services/llmClient';
 import HudBar from './components/HudBar';
 import NeighborhoodMap from './components/NeighborhoodMap';
 import PhrasebookDrawer from './components/PhrasebookDrawer';
@@ -39,7 +43,16 @@ export default function App() {
   const [phrasebookOpen, setPhrasebookOpen] = useState(false);
   const [lastAudioUrl, setLastAudioUrl] = useState(null);
 
-  const engineMode = getEngineMode();
+  const initialMode = getEngineMode();
+  const [engineMode, setEngineMode] = useState(initialMode);
+
+  useEffect(() => {
+    if (initialMode !== 'gemini-proxy') return;
+    checkServerGeminiStatus().then(({ configured }) => {
+      setEngineMode(configured ? 'gemini-proxy' : 'demo');
+    });
+  }, [initialMode]);
+
   const useNativeAudio =
     engineMode === 'gemini-local' || engineMode === 'gemini-proxy';
   const activeLocation =

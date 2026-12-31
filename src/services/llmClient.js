@@ -17,6 +17,17 @@ export function getEngineMode() {
   return 'demo';
 }
 
+export async function checkServerGeminiStatus() {
+  try {
+    const res = await fetch('/api/chat', { method: 'GET' });
+    if (!res.ok) return { configured: false };
+    const data = await res.json();
+    return { configured: Boolean(data?.configured), model: data?.model || null };
+  } catch {
+    return { configured: false };
+  }
+}
+
 export function isDemoMode() {
   return getEngineMode() === 'demo';
 }
@@ -869,7 +880,7 @@ export async function sendTurnToLLM({
   if (mode === 'gemini-local') {
     const content = await callGeminiDirect({
       apiKey: import.meta.env.VITE_GEMINI_API_KEY.trim(),
-      model: import.meta.env.VITE_GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
+      model: import.meta.env.VITE_GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
       systemPrompt,
       history,
       userMessage,

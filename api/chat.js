@@ -1,10 +1,17 @@
 export default async function handler(req, res) {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
+
+  if (req.method === 'GET') {
+    return res.status(200).json({
+      configured: Boolean(apiKey),
+      model,
+    });
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
-
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
 
   if (!apiKey) {
     return res.status(503).json({

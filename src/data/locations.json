@@ -41,9 +41,11 @@
     "ambiance": "Zinc counter, terrace chatter, and rapid-fire Parisian idioms.",
     "menu": [
       { "item": "Un allongé", "price": 2.8 },
-      { "item": "Un noisette", "price": 2.6 }
+      { "item": "Un noisette", "price": 2.6 },
+      { "item": "Un café crème", "price": 3.8 },
+      { "item": "Jus d'orange pressé", "price": 4.5 }
     ],
-    "unlockHint": "Complete your morning mission at La Boulangerie to unlock Le Café (Phase 2)."
+    "unlockHint": "Complete your morning mission at La Boulangerie to unlock Le Café."
   },
   {
     "id": "colocation",

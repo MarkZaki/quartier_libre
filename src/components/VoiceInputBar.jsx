@@ -1,31 +1,54 @@
 import { useState, useEffect } from 'react';
 import { Mic, MicOff, Send } from 'lucide-react';
 
-const QUICK_PROMPTS = [
-  {
-    label: 'Polite order (Vous)',
-    text: "Bonjour monsieur, je voudrais une baguette tradition et un croissant, s'il vous plaît.",
-  },
-  {
-    label: 'Blunt ("Je veux")',
-    text: 'Je veux une baguette.',
-  },
-  {
-    label: 'Casual ("Tu")',
-    text: "Salut ! T'as des croissants chauds ?",
-  },
-  {
-    label: 'Pay & Thank',
-    text: 'Merci beaucoup, je paie par carte. Bonne journée !',
-  },
-];
+const PROMPTS_BY_LOCATION = {
+  boulangerie: [
+    {
+      label: 'Polite order (Vous)',
+      text: "Bonjour monsieur, je voudrais une baguette tradition et un croissant, s'il vous plaît.",
+    },
+    {
+      label: 'Blunt ("Je veux")',
+      text: 'Je veux une baguette.',
+    },
+    {
+      label: 'Casual ("Tu")',
+      text: "Salut ! T'as des croissants chauds ?",
+    },
+    {
+      label: 'Pay & Thank',
+      text: 'Merci beaucoup, je paie par carte. Bonne journée !',
+    },
+  ],
+  cafe: [
+    {
+      label: 'Order coffee (Vous)',
+      text: "Bonjour ! Je vais prendre un allongé, s'il vous plaît.",
+    },
+    {
+      label: 'Terrace + Thank',
+      text: "En terrasse, s'il vous plaît. Merci beaucoup !",
+    },
+    {
+      label: 'Casual ("Tu")',
+      text: 'Salut ! Tu me fais un café ?',
+    },
+    {
+      label: 'Ask recommendation',
+      text: "Qu'est-ce que vous me conseillez ce matin ?",
+    },
+  ],
+};
 
 export default function VoiceInputBar({
+  locationId = 'boulangerie',
   stt,
   disabled,
   onSubmit,
   onBeforeListen,
 }) {
+  const quickPrompts =
+    PROMPTS_BY_LOCATION[locationId] || PROMPTS_BY_LOCATION.boulangerie;
   const [input, setInput] = useState('');
 
   useEffect(() => {
@@ -136,7 +159,7 @@ export default function VoiceInputBar({
 
       {/* Quick-reply chips */}
       <div className="flex flex-wrap items-center gap-1.5">
-        {QUICK_PROMPTS.map((chip) => (
+        {quickPrompts.map((chip) => (
           <button
             key={chip.label}
             type="button"

@@ -6,9 +6,10 @@ import { useGameState } from './hooks/useGameState';
 import { useSpeechToText } from './hooks/useSpeechToText';
 import { useTextToSpeech } from './hooks/useTextToSpeech';
 import { usePwaInstall } from './hooks/usePwaInstall';
-import { sendTurnToLLM, isDemoMode } from './services/llmClient';
+import { sendTurnToLLM, getEngineMode } from './services/llmClient';
 import HudBar from './components/HudBar';
 import NeighborhoodMap from './components/NeighborhoodMap';
+import PhrasebookDrawer from './components/PhrasebookDrawer';
 import SceneView from './components/SceneView';
 import DialogueBox from './components/DialogueBox';
 import VoiceInputBar from './components/VoiceInputBar';
@@ -21,6 +22,8 @@ export default function App() {
     addPlayerMessage,
     applyTurnResult,
     recordBlindfoldReveal,
+    toggleSavePhrase,
+    nextDay,
     resetGame,
   } = useGameState();
 
@@ -31,8 +34,9 @@ export default function App() {
   const [isThinking, setIsThinking] = useState(false);
   const [errorBanner, setErrorBanner] = useState(null);
   const [mapOpen, setMapOpen] = useState(false);
+  const [phrasebookOpen, setPhrasebookOpen] = useState(false);
 
-  const demoMode = isDemoMode();
+  const engineMode = getEngineMode();
   const activeLocation =
     locationsData.find((l) => l.id === state.activeLocationId) || locationsData[0];
   const activeNpc = npcsData[activeLocation.npcId] || npcsData.marcel;
@@ -68,11 +72,12 @@ export default function App() {
         npcId: activeNpc.id,
         turn,
         purchasedItems,
+        playerMessage: text,
       });
     } catch (err) {
       setErrorBanner(
         err?.message ||
-          'Failed to reach LLM endpoint. Check your .env settings or clear VITE_LLM_API_KEY to use Demo Mode.'
+          'Failed to reach Gemini API. Check your API key or clear .env to use Demo Mode.'
       );
     } finally {
       setIsThinking(false);
@@ -84,10 +89,10 @@ export default function App() {
       <HudBar
         state={state}
         activeLocation={activeLocation}
-        activeMission={activeMission}
-        demoMode={demoMode}
+        engineMode={engineMode}
         pwa={pwa}
         onOpenMap={() => setMapOpen(true)}
+        onOpenPhrasebook={() => setPhrasebookOpen(true)}
         onReset={() => {
           tts.stop();
           resetGame();
@@ -113,16 +118,25 @@ export default function App() {
           history={locationHistory}
           isThinking={isThinking}
           tts={tts}
+          savedPhrases={state.savedPhrases}
           onRevealFrench={recordBlindfoldReveal}
+          onToggleSavePhrase={toggleSavePhrase}
         />
 
         <CoachNoteDrawer
           note={state.latestCoachNote}
+          day={state.day}
           activeMission={activeMission}
           missionCompleted={missionCompleted}
+          tts={tts}
+          onNextDay={() => {
+            tts.stop();
+            nextDay();
+          }}
         />
 
         <VoiceInputBar
+          locationId={activeLocation.id}
           stt={stt}
           disabled={isThinking}
           onSubmit={handlePlayerSubmit}
@@ -141,6 +155,14 @@ export default function App() {
           tts.stop();
           selectLocation(id);
         }}
+      />
+
+      <PhrasebookDrawer
+        isOpen={phrasebookOpen}
+        onClose={() => setPhrasebookOpen(false)}
+        phrases={state.savedPhrases}
+        tts={tts}
+        onRemovePhrase={toggleSavePhrase}
       />
     </div>
   );

@@ -1,11 +1,84 @@
 import { useReducer, useEffect, useCallback } from 'react';
 import locationsData from '../data/locations.json';
 import npcsData from '../data/npcs.json';
+import missionsData from '../data/missions.json';
 
 const STORAGE_KEY = 'quartier_libre_state_v1';
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
+}
+
+function buildNextDayGreeting(npc, npcState, nextDay) {
+  const isRudeMemory =
+    npcState?.lastRegister === 'too_informal' || (npcState?.mood ?? 55) < 42;
+  const isWarmMemory = (npcState?.mood ?? 55) >= 68;
+
+  if (npc.id === 'marcel') {
+    if (isRudeMemory) {
+      return {
+        id: `day-${nextDay}-marcel-${Date.now()}`,
+        role: 'npc',
+        npcId: npc.id,
+        spoken:
+          "Ah, re-bonjour... On essaie d'être un peu plus poli qu'hier matin, d'accord ? Qu'est-ce que je vous mets ?",
+        textbook:
+          "Ah, bonjour de nouveau... Essayons d'être un peu plus poli qu'hier matin, d'accord ? Que puis-je vous servir ?",
+        english:
+          "Ah, hello again... Let's try to be a little more polite than yesterday morning, alright? What can I get you?",
+        emotion: 'impatient',
+        explanation: {
+          conveyed_meaning:
+            "Marcel remembers yesterday's rough start! He's giving you a second chance, with a dry Parisian nudge to keep it polite today.",
+          why_said_like_that:
+            "'Re-bonjour' means 'hello again', and 'On essaie de...' ('Let's try to...') is a classic French way of giving a pointed reminder without shouting.",
+          key_phrases: [
+            { phrase: "re-bonjour", meaning: "hello again", note: "Used when seeing someone a second time." },
+            { phrase: "qu'hier matin", meaning: "than yesterday morning", note: "Comparison using 'plus ... que' + 'hier matin'." },
+          ],
+        },
+        timestamp: '08:15',
+      };
+    }
+
+    if (isWarmMemory) {
+      return {
+        id: `day-${nextDay}-marcel-${Date.now()}`,
+        role: 'npc',
+        npcId: npc.id,
+        spoken:
+          "Tiens, bonjour ! Ça fait plaisir de vous revoir ! J'vous mets la même chose qu'hier—une tradition et un croissant ?",
+        textbook:
+          "Tiens, bonjour ! Cela fait plaisir de vous revoir ! Est-ce que je vous prépare la même chose qu'hier—une baguette tradition et un croissant ?",
+        english:
+          "Well, hello! Nice to see you again! Shall I get you the same as yesterday—a tradition baguette and a croissant?",
+        emotion: 'happy',
+        explanation: {
+          conveyed_meaning:
+            "You're officially becoming a neighborhood regular! Marcel remembers your good manners from yesterday and greets you like a valued client.",
+          why_said_like_that:
+            "'Tiens !' is a warm exclamation of pleasant surprise ('Well look who it is!'), and 'la même chose qu'hier' ('the same as yesterday') is a classic regular-customer phrase.",
+          key_phrases: [
+            { phrase: "Tiens, bonjour !", meaning: "Well, hello!", note: "Warm, natural expression of pleasant surprise." },
+            { phrase: "la même chose qu'hier", meaning: "the same as yesterday", note: "Everyday phrase once you become a regular ('un habitué')." },
+          ],
+        },
+        timestamp: '08:15',
+      };
+    }
+  }
+
+  return {
+    id: `day-${nextDay}-${npc.id}-${Date.now()}`,
+    role: 'npc',
+    npcId: npc.id,
+    spoken: npc.openingLine.npc_reply_spoken,
+    textbook: npc.openingLine.npc_reply_textbook,
+    english: npc.openingLine.english_translation,
+    emotion: npc.openingLine.emotion || 'neutral',
+    explanation: npc.openingLine.explanation || null,
+    timestamp: '08:15',
+  };
 }
 
 function buildInitialState() {
@@ -36,6 +109,7 @@ function buildInitialState() {
     activeMissionId: 'morning_boulangerie',
     completedMissions: [],
     inventory: [],
+    savedPhrases: [],
     npcStates: initialNpcStates,
     historyByLocation: {
       boulangerie: [
@@ -53,11 +127,13 @@ function buildInitialState() {
       ],
     },
     latestCoachNote: {
-      tip: "Blindfold Mode is active! Listen to Marcel first before revealing the French text. Remember to greet him with 'Bonjour' and use 'vous'.",
+      tip: "Listen to Marcel first before revealing the text. Start with 'Bonjour monsieur' and use 'vous'.",
       registerFeedback: 'tip',
       moodDelta: 0,
       moneyDelta: 0,
       energyDelta: 0,
+      lastPlayerMessage: null,
+      naturalRewrite: null,
     },
   };
 }
@@ -80,6 +156,7 @@ function loadSavedState() {
     return {
       ...buildInitialState(),
       ...parsed,
+      savedPhrases: Array.isArray(parsed.savedPhrases) ? parsed.savedPhrases : [],
     };
   } catch {
     return buildInitialState();
@@ -94,6 +171,7 @@ function gameReducer(state, action) {
         return state;
       }
       const location = locationsData.find((l) => l.id === locationId);
+      const locationMission = missionsData.find((m) => m.locationId === locationId);
       const existingHistory = state.historyByLocation[locationId];
       let updatedHistory = state.historyByLocation;
 
@@ -122,6 +200,7 @@ function gameReducer(state, action) {
       return {
         ...state,
         activeLocationId: locationId,
+        activeMissionId: locationMission ? locationMission.id : state.activeMissionId,
         revealedCurrentTurn: false,
         historyByLocation: updatedHistory,
       };
@@ -154,7 +233,13 @@ function gameReducer(state, action) {
     }
 
     case 'APPLY_TURN_RESULT': {
-      const { locationId, npcId, turn, purchasedItems = [] } = action.payload;
+      const {
+        locationId,
+        npcId,
+        turn,
+        purchasedItems = [],
+        playerMessage = null,
+      } = action.payload;
       const prevNpc = state.npcStates[npcId] || {
         mood: 50,
         trust: 40,
@@ -211,7 +296,7 @@ function gameReducer(state, action) {
       if (turn.register_feedback === 'too_informal') {
         memorySummary = 'Customer used overly informal French earlier; stay sharp.';
       } else if (turn.mission_completed) {
-        memorySummary = 'Polite regular who bought morning pastries smoothly.';
+        memorySummary = 'Polite regular who handled the interaction smoothly.';
       } else if (moodDelta >= 8) {
         memorySummary = 'Friendly, well-mannered customer.';
       }
@@ -249,6 +334,8 @@ function gameReducer(state, action) {
           energyDelta,
           missionCompleted: Boolean(turn.mission_completed),
           unlockedLocation: turn.unlocked_location || null,
+          lastPlayerMessage: playerMessage,
+          naturalRewrite: turn.natural_rewrite || null,
         },
       };
     }
@@ -259,6 +346,69 @@ function gameReducer(state, action) {
         ...state,
         revealedCurrentTurn: true,
         listeningStreak: Math.max(0, state.listeningStreak - 1),
+      };
+    }
+
+    case 'TOGGLE_SAVE_PHRASE': {
+      const item = action.payload;
+      if (!item?.phrase) return state;
+      const exists = state.savedPhrases.some(
+        (p) => p.phrase.toLowerCase() === item.phrase.toLowerCase()
+      );
+      const nextPhrases = exists
+        ? state.savedPhrases.filter(
+            (p) => p.phrase.toLowerCase() !== item.phrase.toLowerCase()
+          )
+        : [
+            {
+              phrase: item.phrase,
+              meaning: item.meaning || '',
+              note: item.note || '',
+              savedAt: Date.now(),
+            },
+            ...state.savedPhrases,
+          ];
+      return { ...state, savedPhrases: nextPhrases };
+    }
+
+    case 'NEXT_DAY': {
+      const nextDay = state.day + 1;
+      const activeLoc =
+        locationsData.find((l) => l.id === state.activeLocationId) || locationsData[0];
+      const activeNpc = npcsData[activeLoc.npcId] || npcsData.marcel;
+      const activeNpcState = state.npcStates[activeNpc.id];
+
+      const morningGreeting = buildNextDayGreeting(activeNpc, activeNpcState, nextDay);
+
+      return {
+        ...state,
+        day: nextDay,
+        timeMinutes: 8 * 60 + 15,
+        euros: Number((state.euros + 15).toFixed(2)),
+        energy: 90,
+        inventory: [],
+        completedMissions: [],
+        revealedCurrentTurn: false,
+        npcStates: {
+          ...state.npcStates,
+          [activeNpc.id]: {
+            ...activeNpcState,
+            emotion: morningGreeting.emotion,
+          },
+        },
+        historyByLocation: {
+          ...state.historyByLocation,
+          [activeLoc.id]: [morningGreeting],
+        },
+        latestCoachNote: {
+          tip: `Jour ${nextDay} begins (+15.00€ daily budget). Notice how ${activeNpc.name.split(' ')[0]} remembers your last visit!`,
+          registerFeedback: 'tip',
+          moodDelta: 0,
+          moneyDelta: 15,
+          energyDelta: 0,
+          lastPlayerMessage: null,
+          naturalRewrite: null,
+        },
       };
     }
 
@@ -298,6 +448,14 @@ export function useGameState() {
     dispatch({ type: 'RECORD_BLINDFOLD_REVEAL' });
   }, []);
 
+  const toggleSavePhrase = useCallback((phraseItem) => {
+    dispatch({ type: 'TOGGLE_SAVE_PHRASE', payload: phraseItem });
+  }, []);
+
+  const nextDay = useCallback(() => {
+    dispatch({ type: 'NEXT_DAY' });
+  }, []);
+
   const resetGame = useCallback(() => {
     window.localStorage.removeItem(STORAGE_KEY);
     dispatch({ type: 'RESET_GAME' });
@@ -309,6 +467,8 @@ export function useGameState() {
     addPlayerMessage,
     applyTurnResult,
     recordBlindfoldReveal,
+    toggleSavePhrase,
+    nextDay,
     resetGame,
   };
 }

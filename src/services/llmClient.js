@@ -7,8 +7,15 @@ const VALID_EMOTIONS = new Set([
   'impressed',
 ]);
 
+export function getEngineMode() {
+  if (import.meta.env.VITE_GEMINI_API_KEY?.trim()) return 'gemini-local';
+  if (import.meta.env.VITE_LLM_API_KEY?.trim()) return 'openai-local';
+  if (!import.meta.env.DEV) return 'gemini-proxy';
+  return 'demo';
+}
+
 export function isDemoMode() {
-  return !import.meta.env.VITE_LLM_API_KEY?.trim();
+  return getEngineMode() === 'demo';
 }
 
 export function buildSystemPrompt({ location, npc, npcState, gameState, mission }) {
@@ -16,7 +23,15 @@ export function buildSystemPrompt({ location, npc, npcState, gameState, mission 
     .map((m) => `- ${m.item}: ${m.price.toFixed(2)}€`)
     .join('\n');
 
+  const unlockTarget =
+    location.id === 'boulangerie'
+      ? '"cafe"'
+      : location.id === 'cafe'
+        ? '"colocation"'
+        : 'null';
+
   return `You are ${npc.name} (${npc.role}, age ${npc.age}) in the French language life-sim game "Quartier Libre".
+Day: Jour ${gameState.day}.
 Location: ${location.name} (${location.subtitle}, ${location.district}).
 Persona: ${npc.persona}
 Expected social register: "${npc.defaultRegister}" ("vous" = formal/polite, "tu" = casual).
@@ -34,9 +49,10 @@ RULES:
    - "npc_reply_spoken": natural everyday spoken Parisian French (contractions, dropped "ne", natural fillers).
    - "npc_reply_textbook": clean, formal textbook French with the exact same meaning.
 5. Keep replies concise (1-2 sentences) so they are ideal for listening-first TTS playback.
-6. Set "mission_completed": true and "unlocked_location": "cafe" once the player politely completes a purchase (or orders + pays/thanks) at La Boulangerie without offending Marcel.
-7. Include an "explanation" object that helps a learner understand not just the translation, but the subtext/conveyed meaning, WHY the NPC phrased it that way (spoken contractions, register, cultural etiquette), and 1-3 key phrases.
-8. Output STRICT JSON ONLY (no markdown fences, no commentary) matching this exact schema:
+6. Set "mission_completed": true and "unlocked_location": ${unlockTarget} once the player politely completes the active mission at ${location.name}.
+7. Provide "natural_rewrite": a single concise, natural Parisian French sentence showing how a native speaker would say what the player just tried to say (even if their French was already good, polish it or confirm the best phrasing).
+8. Include an "explanation" object explaining the conveyed meaning/subtext, WHY the NPC phrased it that way, and 1-3 key phrases.
+9. Output STRICT JSON ONLY (no markdown fences, no commentary) matching this exact schema:
 {
   "npc_reply_spoken": "string",
   "npc_reply_textbook": "string",
@@ -46,9 +62,10 @@ RULES:
   "money_delta": number,
   "energy_delta": number,
   "register_feedback": "appropriate" | "too_informal" | "too_formal" | "polite_bonus" | "unclear",
-  "unlocked_location": null | "cafe",
+  "unlocked_location": null | "cafe" | "colocation",
   "mission_completed": boolean,
   "coach_tip": "string (1 concise English sentence explaining the best phrasing or praising good French)",
+  "natural_rewrite": "string (1 natural Parisian French sentence showing the ideal way to say what the player meant)",
   "explanation": {
     "conveyed_meaning": "string (what the NPC really means, their emotional subtext and social intent)",
     "why_said_like_that": "string (why they chose this phrasing: spoken vs textbook differences, idioms, register, or French cultural nuance)",
@@ -116,6 +133,10 @@ function normalizeTurnResponse(raw) {
     unlocked_location: raw?.unlocked_location || null,
     mission_completed: Boolean(raw?.mission_completed),
     coach_tip: coachTip,
+    natural_rewrite:
+      typeof raw?.natural_rewrite === 'string' && raw.natural_rewrite.trim()
+        ? raw.natural_rewrite.trim()
+        : null,
     explanation: normalizeExplanation(raw?.explanation, english, coachTip),
   };
 }
@@ -134,14 +155,13 @@ function extractJson(text) {
 }
 
 /**
- * Interactive local simulation for La Boulangerie (and unlocked Le Café)
- * when no VITE_LLM_API_KEY is configured.
+ * Interactive local simulation for La Boulangerie and Le Café
+ * when no API key is configured.
  */
 function generateMockTurn({ userMessage, location, npcState, gameState }) {
   const msg = userMessage.trim();
   const lower = msg.toLowerCase();
 
-  // Detect register & politeness cues
   const usesTu = /\b(tu|t'as|toi|ton|ta|tes|salut|coucou|mec|pote|donne-moi|file-moi)\b/i.test(lower);
   const usesJeVeux = /\bje veux\b/i.test(lower);
   const usesPoliteOrder =
@@ -150,14 +170,182 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
     );
   const usesGreeting = /\b(bonjour|bonsoir|monsieur|madame)\b/i.test(lower);
   const usesThanksOrBye =
-    /\b(merci|bonne journ[ée]e|au revoir|[àa] bient[ôo]t|parfait|super|voil[àa]|carte|esp[èe]ces|payer|sans contact)\b/i.test(
+    /\b(merci|bonne journ[ée]e|au revoir|[àa] bient[ôo]t|parfait|super|voil[àa]|carte|esp[èe]ces|payer|sans contact|addition)\b/i.test(
       lower
     );
   const asksPriceOrMenu =
-    /\b(combien|prix|co[ûu]te|menu|qu'est-ce que|vous avez|avez-vous|frais|chaud)\b/i.test(lower);
+    /\b(combien|prix|co[ûu]te|menu|carte|qu'est-ce que|vous avez|avez-vous|frais|chaud|conseillez)\b/i.test(
+      lower
+    );
   const isCompliment =
-    /\b(d[ée]licieux|bon|excellent|magnifique|sent bon|superbe|j'adore|meilleur)\b/i.test(lower);
+    /\b(d[ée]licieux|bon|excellent|magnifique|sent bon|superbe|j'adore|meilleur|sympa|agr[ée]able)\b/i.test(
+      lower
+    );
 
+  // ==================== LE CAFÉ (CLAIRE) ====================
+  if (location.id === 'cafe') {
+    const wantsAllonge = /\b(allong[ée]|am[ée]ricano|caf[ée])\b/i.test(lower);
+    const wantsNoisette = /\bnoisette\b/i.test(lower);
+    const wantsCreme = /\bcr[èe]me|latte|cappuccino\b/i.test(lower);
+    const wantsJus = /\bjus|orange\b/i.test(lower);
+    const orderedDrink = wantsAllonge || wantsNoisette || wantsCreme || wantsJus;
+
+    if (usesTu) {
+      return {
+        turn: {
+          npc_reply_spoken: "Eh oh, on s'est déjà vus ? Ici c'est vous, hein.",
+          npc_reply_textbook: "Excusez-moi, nous connaissons-nous ? Ici, on utilise le vouvoiement.",
+          english_translation: "Hey now, have we met? Around here it's 'vous', alright.",
+          emotion: 'annoyed',
+          mood_delta: -12,
+          money_delta: 0,
+          energy_delta: -4,
+          register_feedback: 'too_informal',
+          unlocked_location: null,
+          mission_completed: false,
+          coach_tip: "Even at a casual Parisian café, start with 'vous' with staff until invited to use 'tu'.",
+          natural_rewrite: "Bonjour ! Je voudrais un allongé en terrasse, s'il vous plaît.",
+          explanation: {
+            conveyed_meaning: "Claire is pushing back with playful Parisian sharpness—you got too familiar too fast by using 'tu'.",
+            why_said_like_that: "'Eh oh' is a classic spoken interjection to call someone out, and 'hein' at the end adds a blunt 'alright? / right?' emphasis.",
+            key_phrases: [
+              { phrase: "on s'est déjà vus ?", meaning: "have we met before?", note: "Sarcastic French comeback when a stranger uses 'tu'." },
+              { phrase: "Ici c'est vous, hein", meaning: "Around here it's 'vous', okay?", note: "'Hein' is a very common spoken tag for emphasis." },
+            ],
+          },
+        },
+        purchasedItems: [],
+      };
+    }
+
+    if (usesJeVeux) {
+      return {
+        turn: {
+          npc_reply_spoken: "Doucement ! « Je voudrais », ça passe quand même mieux le matin, non ?",
+          npc_reply_textbook: "Doucement ! « Je voudrais » est quand même plus poli le matin, n'est-ce pas ?",
+          english_translation: "Easy there! 'I would like' goes down a lot better in the morning, doesn't it?",
+          emotion: 'impatient',
+          mood_delta: -8,
+          money_delta: 0,
+          energy_delta: -3,
+          register_feedback: 'too_informal',
+          unlocked_location: null,
+          mission_completed: false,
+          coach_tip: "Use 'Je vais prendre...' or 'Je voudrais...' instead of 'Je veux' at a café.",
+          natural_rewrite: "Bonjour, je vais prendre un allongé, s'il vous plaît.",
+          explanation: {
+            conveyed_meaning: "She's teasing you lightly for sounding demanding before anyone has even had their coffee.",
+            why_said_like_that: "'Ça passe mieux' (literally 'it goes down better') is an everyday idiom meaning 'it sounds nicer / is better received'.",
+            key_phrases: [
+              { phrase: "Doucement !", meaning: "Easy there! / Slow down!", note: "Used to gently cool down someone being too abrupt." },
+              { phrase: "ça passe mieux", meaning: "it goes over better", note: "Very common spoken French idiom." },
+            ],
+          },
+        },
+        purchasedItems: [],
+      };
+    }
+
+    if (orderedDrink) {
+      const item = wantsNoisette
+        ? 'Un noisette'
+        : wantsCreme
+          ? 'Un café crème'
+          : wantsJus
+            ? "Un jus d'orange pressé"
+            : 'Un allongé';
+      const price = wantsNoisette ? 2.6 : wantsCreme ? 3.8 : wantsJus ? 4.5 : 2.8;
+      const priceStr = price.toFixed(2).replace('.', ',');
+
+      return {
+        turn: {
+          npc_reply_spoken: `Ça marche ! ${item}, j'vous amène ça tout de suite. Ça fera ${priceStr} €. Vous êtes en terrasse ou au comptoir ?`,
+          npc_reply_textbook: `Très bien ! ${item}, je vous apporte cela tout de suite. Cela fera ${priceStr} euros. Vous installez-vous en terrasse ou au comptoir ?`,
+          english_translation: `You got it! ${item}, I'll bring that right over. That'll be €${price.toFixed(2)}. Are you sitting on the terrace or at the counter?`,
+          emotion: 'happy',
+          mood_delta: 10,
+          money_delta: -price,
+          energy_delta: 12,
+          register_feedback: usesPoliteOrder || usesGreeting ? 'polite_bonus' : 'appropriate',
+          unlocked_location: null,
+          mission_completed: false,
+          coach_tip: "Nice order! Tell her 'En terrasse, merci ! L'addition s'il vous plaît' to finish the café scene.",
+          natural_rewrite: `Bonjour, je vais prendre ${item.toLowerCase()} en terrasse, s'il vous plaît.`,
+          explanation: {
+            conveyed_meaning: "She's upbeat, got your drink order, and asks whether you're sitting outside (terrace) or standing at the bar (often cheaper in Paris!).",
+            why_said_like_that: "In fast speech, 'je vous' contracts to 'j'vous', 'cela' becomes 'ça', and 'Ça marche !' means 'You got it!'.",
+            key_phrases: [
+              { phrase: "Ça marche !", meaning: "You got it! / Deal!", note: "Used constantly in cafés and everyday plans." },
+              { phrase: "en terrasse ou au comptoir", meaning: "on the terrace or at the bar", note: "In Paris, coffee at the counter is often cheaper than on the terrace." },
+            ],
+          },
+        },
+        purchasedItems: [item],
+      };
+    }
+
+    if (usesThanksOrBye || /\b(terrasse|comptoir|dehors|dedans)\b/i.test(lower)) {
+      return {
+        turn: {
+          npc_reply_spoken:
+            "Parfait, installez-vous tranquille ! Profitez bien du soleil—et si vous cherchez un appart' dans le coin, mon pote Lucas cherche un coloc !",
+          npc_reply_textbook:
+            "Parfait, installez-vous tranquillement ! Profitez bien du soleil—et si vous cherchez un appartement dans le quartier, mon ami Lucas cherche un colocataire !",
+          english_translation:
+            "Perfect, make yourself comfortable! Enjoy the sun—and if you're looking for an apartment in the area, my buddy Lucas is looking for a roommate!",
+          emotion: 'impressed',
+          mood_delta: 12,
+          money_delta: 0,
+          energy_delta: 8,
+          register_feedback: 'polite_bonus',
+          unlocked_location: 'colocation',
+          mission_completed: true,
+          coach_tip: "Bravo! You completed Terrace Chatter and unlocked La Colocation (casual 'tu' practice)!",
+          natural_rewrite: "En terrasse, s'il vous plaît. Merci beaucoup !",
+          explanation: {
+            conveyed_meaning: "She warms up completely, tells you to relax in the sun, and drops a local tip that unlocks your next neighborhood hub.",
+            why_said_like_that: "Notice classic Parisian spoken abbreviations: 'appart'' (appartement), 'dans le coin' (in the neighborhood), 'pote' (buddy), and 'coloc' (roommate).",
+            key_phrases: [
+              { phrase: "installez-vous tranquille", meaning: "make yourself comfortable / take it easy", note: "Adjective 'tranquille' is often used as an adverb in spoken French." },
+              { phrase: "dans le coin", meaning: "around here / in the neighborhood", note: "Literally 'in the corner', used constantly for 'nearby'." },
+              { phrase: "un coloc", meaning: "a roommate", note: "Everyday shortening of 'un colocataire'." },
+            ],
+          },
+        },
+        purchasedItems: [],
+      };
+    }
+
+    return {
+      turn: {
+        npc_reply_spoken:
+          "On a un super allongé, un noisette, ou un jus d'orange pressé. Qu'est-ce qui vous tente ?",
+        npc_reply_textbook:
+          "Nous avons un excellent café allongé, un café noisette, ou un jus d'orange pressé. Qu'est-ce qui vous tente ?",
+        english_translation:
+          "We've got a great americano, a noisette, or fresh-squeezed orange juice. What tempts you?",
+        emotion: 'neutral',
+        mood_delta: 2,
+        money_delta: 0,
+        energy_delta: -2,
+        register_feedback: 'appropriate',
+        unlocked_location: null,
+        mission_completed: false,
+        coach_tip: "Try ordering with 'Je vais prendre un allongé, s'il vous plaît.'",
+        natural_rewrite: "Bonjour, qu'est-ce que vous me conseillez ce matin ?",
+        explanation: {
+          conveyed_meaning: "She's casually listing her best morning drinks and asking what catches your eye.",
+          why_said_like_that: "'Qu'est-ce qui vous tente ?' (literally 'what tempts you?') is a friendly, natural way waiters ask what you're in the mood for.",
+          key_phrases: [
+            { phrase: "Qu'est-ce qui vous tente ?", meaning: "What sounds good to you?", note: "Literally 'what tempts you?'—very natural in cafés and restaurants." },
+          ],
+        },
+      },
+      purchasedItems: [],
+    };
+  }
+
+  // ==================== LA BOULANGERIE (MARCEL) ====================
   const wantsBaguette = /\b(baguette|tradition|pain)\b/i.test(lower);
   const wantsCroissant = /\bcroissant/i.test(lower);
   const wantsPainChoc = /\bpain au chocolat|chocolatine\b/i.test(lower);
@@ -190,61 +378,6 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
     cost += 3.2;
   }
 
-  // Le Café preview branch
-  if (location.id === 'cafe') {
-    if (usesTu) {
-      return {
-        turn: {
-          npc_reply_spoken: "Eh oh, on s'est déjà vus ? Ici c'est vous, hein.",
-          npc_reply_textbook: "Excusez-moi, nous connaissons-nous ? Ici, on utilise le vouvoiement.",
-          english_translation: "Hey now, have we met? Around here it's 'vous', alright.",
-          emotion: 'annoyed',
-          mood_delta: -12,
-          money_delta: 0,
-          energy_delta: -4,
-          register_feedback: 'too_informal',
-          unlocked_location: null,
-          mission_completed: false,
-          coach_tip: "Even at a casual Parisian café, start with 'vous' with staff until invited to use 'tu'.",
-          explanation: {
-            conveyed_meaning: "Claire is pushing back with playful Parisian sharpness—you got too familiar too fast by using 'tu'.",
-            why_said_like_that: "'Eh oh' is a classic spoken interjection to call someone out, and 'hein' at the end adds a blunt 'alright? / right?' emphasis.",
-            key_phrases: [
-              { phrase: "on s'est déjà vus ?", meaning: "have we met before?", note: "Sarcastic French comeback when a stranger uses 'tu'." },
-              { phrase: "Ici c'est vous, hein", meaning: "Around here it's 'vous', okay?", note: "'Hein' is a very common spoken tag for emphasis." },
-            ],
-          },
-        },
-        purchasedItems: [],
-      };
-    }
-    return {
-      turn: {
-        npc_reply_spoken: "Ça marche ! Un allongé bien serré, j'vous amène ça tout de suite.",
-        npc_reply_textbook: "Très bien ! Un café allongé, je vous apporte cela tout de suite.",
-        english_translation: "You got it! One strong americano, I'll bring that right over.",
-        emotion: 'happy',
-        mood_delta: 8,
-        money_delta: -2.8,
-        energy_delta: 12,
-        register_feedback: 'appropriate',
-        unlocked_location: null,
-        mission_completed: false,
-        coach_tip: "Notice how Claire contracts 'je vous' into 'j'vous' in rapid spoken French!",
-        explanation: {
-          conveyed_meaning: "She's upbeat, understood your order immediately, and is heading straight to the espresso machine for you.",
-          why_said_like_that: "'Ça marche !' (literally 'it walks/works') is the everyday French equivalent of 'Sounds good / You got it!'. In fast speech, 'je vous' glides into 'j'vous' and 'cela' becomes 'ça'.",
-          key_phrases: [
-            { phrase: "Ça marche !", meaning: "You got it! / Deal!", note: "Used constantly in shops, cafés, and casual plans." },
-            { phrase: "j'vous amène ça", meaning: "I'll bring that right over to you", note: "Spoken contraction of 'je vous amène cela'." },
-          ],
-        },
-      },
-      purchasedItems: ['Un allongé'],
-    };
-  }
-
-  // 1. Register violation: Tu / Salut to Marcel
   if (usesTu) {
     return {
       turn: {
@@ -262,7 +395,9 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         unlocked_location: null,
         mission_completed: false,
         coach_tip:
-          "Avoid 'tu' or 'salut' with shopkeepers in France. Try 'Bonjour monsieur, je voudrais...'.",
+          "Avoid 'tu' or 'salut' with shopkeepers in France. Switch to 'Bonjour monsieur' and 'vous'.",
+        natural_rewrite:
+          "Bonjour monsieur, est-ce que vous avez des croissants chauds, s'il vous plaît ?",
         explanation: {
           conveyed_meaning:
             "Marcel feels disrespected because you addressed him casually ('tu'/'salut') as if you were buddies. He's setting a firm boundary while reminding you how hard he works.",
@@ -278,7 +413,6 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
     };
   }
 
-  // 2. Blunt "je veux"
   if (usesJeVeux) {
     return {
       turn: {
@@ -297,6 +431,8 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         mission_completed: false,
         coach_tip:
           "You said 'je veux' (I want), which sounds blunt at a bakery. Try 'je voudrais' next time.",
+        natural_rewrite:
+          "Bonjour monsieur, je voudrais une baguette tradition, s'il vous plaît.",
         explanation: {
           conveyed_meaning:
             "He's mildly teasing and scolding you for sounding bossy—ordering with 'je veux' sounds like giving a command rather than making a polite request.",
@@ -313,7 +449,6 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
     };
   }
 
-  // 3. English or unintelligible input
   if (isMostlyEnglish || msg.length < 2) {
     return {
       turn: {
@@ -331,7 +466,9 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         unlocked_location: null,
         mission_completed: false,
         coach_tip:
-          "Try answering in French! For example: 'Bonjour monsieur, je voudrais une baguette tradition et un croissant, s'il vous plaît.'",
+          "Try answering in French! Even a short polite phrase works great.",
+        natural_rewrite:
+          "Bonjour monsieur, je voudrais une baguette tradition et un croissant, s'il vous plaît.",
         explanation: {
           conveyed_meaning:
             "He's not angry, just genuinely confused—he didn't understand what you said and is nudging you to try again in French.",
@@ -347,7 +484,6 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
     };
   }
 
-  // 4. Ordering pastries
   if (orderedSomething) {
     const alreadyHasItems = gameState.inventory.length > 0;
     const combinedItems = Array.from(new Set([...gameState.inventory, ...purchasedItems]));
@@ -374,6 +510,8 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
             mission_completed: true,
             coach_tip:
               "Superb! Polite 'vous' + 'je voudrais' won Marcel over, completed your mission, and unlocked Le Café.",
+            natural_rewrite:
+              "Bonjour monsieur, je voudrais une tradition et un croissant, s'il vous plaît. Merci, bonne journée !",
             explanation: {
               conveyed_meaning:
                 "You completely won him over! He's genuinely delighted by your manners, hands over your order, and personally recommends his favorite neighborhood café.",
@@ -403,10 +541,11 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
           unlocked_location: null,
           mission_completed: false,
           coach_tip: hasBothMissionItems
-            ? "Great phrasing! Wrap up the purchase with 'Non merci, c'est tout. Je paie par carte, bonne journée !' to finish the mission."
+            ? "Great phrasing! Wrap up with 'Non merci, c'est tout. Je paie par carte, bonne journée !' to finish."
             : alreadyHasItems
               ? "Nice polite order! Say 'C'est tout, merci !' to complete your checkout."
-              : "Great use of polite French! If you also need a croissant or baguette tradition for your mission, ask for it now.",
+              : "Great polite French! If you also need a croissant or baguette tradition for your mission, ask for it now.",
+          natural_rewrite: `Bonjour monsieur, je voudrais ${itemSummary}, s'il vous plaît.`,
           explanation: {
             conveyed_meaning:
               "He's happy with your polite French, rings up your pastries, and asks the classic bakery follow-up: 'Anything else with that?'",
@@ -422,7 +561,6 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
       };
     }
 
-    // Ordered item without "je voudrais" or "bonjour"
     const priceStr = cost.toFixed(2).replace('.', ',');
     return {
       turn: {
@@ -438,6 +576,7 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         mission_completed: false,
         coach_tip:
           "You got your order, but adding 'Je voudrais...' and 's'il vous plaît' will boost Marcel's mood and trust.",
+        natural_rewrite: `Bonjour, je voudrais ${purchasedItems.join(' et ').toLowerCase()}, s'il vous plaît.`,
         explanation: {
           conveyed_meaning:
             "He's serving you anyway, but he's slightly miffed that you just named items without 'Bonjour', 'Je voudrais', or 'S'il vous plaît'.",
@@ -453,7 +592,6 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
     };
   }
 
-  // 5. Paying / thanking / wrapping up after ordering
   if (usesThanksOrBye) {
     if (gameState.inventory.length > 0) {
       return {
@@ -473,6 +611,7 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
           mission_completed: true,
           coach_tip:
             "Bravo! Closing with 'Merci, bonne journée' is essential in French shops. You've unlocked Le Café!",
+          natural_rewrite: "C'est tout, merci beaucoup ! Je paie sans contact. Bonne journée !",
           explanation: {
             conveyed_meaning:
               "A warm, satisfied send-off! Because you closed the interaction politely, he treats you like a neighborhood regular and points you toward Le Café.",
@@ -506,6 +645,7 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         mission_completed: false,
         coach_tip:
           "Polite tone! Before leaving, try ordering: 'Je voudrais une baguette tradition et un croissant, s'il vous plaît.'",
+        natural_rewrite: "Merci monsieur, bonne journée !",
         explanation: {
           conveyed_meaning:
             "He's surprised you're saying goodbye before buying anything, and playfully tries to tempt you with a croissant.",
@@ -520,7 +660,6 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
     };
   }
 
-  // 6. Asking prices or what's available
   if (asksPriceOrMenu) {
     return {
       turn: {
@@ -539,6 +678,7 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         mission_completed: false,
         coach_tip:
           "Great question! Now order politely with 'Je voudrais une baguette tradition et un croissant, s'il vous plaît.'",
+        natural_rewrite: "Bonjour monsieur, c'est combien la baguette tradition, s'il vous plaît ?",
         explanation: {
           conveyed_meaning:
             "He's gladly rattling off his morning prices and highlighting that everything just came out of the oven.",
@@ -554,7 +694,6 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
     };
   }
 
-  // 7. Complimenting or greeting nicely
   if (isCompliment || usesGreeting) {
     return {
       turn: {
@@ -573,6 +712,7 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         mission_completed: false,
         coach_tip:
           "Warm Parisian opening! Reply with 'Oui s'il vous plaît, je voudrais une tradition et un croissant.'",
+        natural_rewrite: "Bonjour monsieur ! Ça sent super bon ici.",
         explanation: {
           conveyed_meaning:
             "Your greeting/compliment put him in a great mood—he proudly mentions his artisanal ingredients and suggests the classic morning combo.",
@@ -588,7 +728,6 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
     };
   }
 
-  // 8. Default conversational fallback
   return {
     turn: {
       npc_reply_spoken:
@@ -606,6 +745,8 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
       mission_completed: false,
       coach_tip:
         "Try steering back to your order: 'Je voudrais une baguette tradition et un croissant, s'il vous plaît.'",
+      natural_rewrite:
+        "Excusez-moi, je voudrais une baguette tradition et un croissant, s'il vous plaît.",
       explanation: {
         conveyed_meaning:
           "He's politely nodding along to your remark and steering the conversation back to taking your morning order.",
@@ -621,6 +762,57 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
   };
 }
 
+async function callGeminiDirect({ apiKey, model, systemPrompt, history, userMessage }) {
+  const contents = [
+    ...history.slice(-8).map((entry) => ({
+      role: entry.role === 'player' ? 'user' : 'model',
+      parts: [
+        {
+          text:
+            entry.role === 'player'
+              ? entry.text
+              : JSON.stringify({
+                  npc_reply_spoken: entry.spoken,
+                  npc_reply_textbook: entry.textbook,
+                  emotion: entry.emotion,
+                }),
+        },
+      ],
+    })),
+    {
+      role: 'user',
+      parts: [{ text: userMessage }],
+    },
+  ];
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: systemPrompt }] },
+      contents,
+      generationConfig: {
+        temperature: 0.7,
+        responseMimeType: 'application/json',
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    throw new Error(`Gemini API error (${response.status}): ${errText.slice(0, 180)}`);
+  }
+
+  const data = await response.json();
+  const content = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!content) throw new Error('Empty response from Gemini API.');
+  return content;
+}
+
 export async function sendTurnToLLM({
   userMessage,
   location,
@@ -630,23 +822,6 @@ export async function sendTurnToLLM({
   mission,
   history = [],
 }) {
-  const apiKey = import.meta.env.VITE_LLM_API_KEY?.trim();
-  const apiUrl =
-    import.meta.env.VITE_LLM_API_URL?.trim() ||
-    'https://api.openai.com/v1/chat/completions';
-  const model = import.meta.env.VITE_LLM_MODEL?.trim() || 'gpt-4o-mini';
-
-  // Fallback to smart interactive Demo Mode when no API key is set
-  if (!apiKey) {
-    await new Promise((resolve) => setTimeout(resolve, 480));
-    const mock = generateMockTurn({ userMessage, location, npcState, gameState });
-    return {
-      turn: normalizeTurnResponse(mock.turn),
-      purchasedItems: mock.purchasedItems,
-      usedMock: true,
-    };
-  }
-
   const systemPrompt = buildSystemPrompt({
     location,
     npc,
@@ -655,51 +830,118 @@ export async function sendTurnToLLM({
     mission,
   });
 
-  const formattedHistory = history.slice(-8).map((entry) => ({
-    role: entry.role === 'player' ? 'user' : 'assistant',
-    content:
-      entry.role === 'player'
-        ? entry.text
-        : JSON.stringify({
-            npc_reply_spoken: entry.spoken,
-            npc_reply_textbook: entry.textbook,
-            emotion: entry.emotion,
-          }),
-  }));
+  const mode = getEngineMode();
 
-  const response = await fetch(apiUrl, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.7,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: systemPrompt },
-        ...formattedHistory,
-        { role: 'user', content: userMessage },
-      ],
-    }),
-  });
-
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(`LLM API error (${response.status}): ${errText.slice(0, 180)}`);
+  // 1. Local Gemini direct testing via VITE_GEMINI_API_KEY
+  if (mode === 'gemini-local') {
+    const content = await callGeminiDirect({
+      apiKey: import.meta.env.VITE_GEMINI_API_KEY.trim(),
+      model: import.meta.env.VITE_GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
+      systemPrompt,
+      history,
+      userMessage,
+    });
+    const parsed = extractJson(content);
+    return { turn: normalizeTurnResponse(parsed), purchasedItems: [], usedMock: false };
   }
 
-  const data = await response.json();
-  const content = data?.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error('Empty response from LLM endpoint.');
+  // 2. Production Vercel serverless proxy (/api/chat using server-side GEMINI_API_KEY)
+  if (mode === 'gemini-proxy') {
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ systemPrompt, history, userMessage }),
+      });
+
+      if (response.status === 503 || response.status === 404) {
+        // Server key not set yet or static host without /api/chat — gracefully use Demo Engine
+        const mock = generateMockTurn({ userMessage, location, npcState, gameState });
+        return {
+          turn: normalizeTurnResponse(mock.turn),
+          purchasedItems: mock.purchasedItems,
+          usedMock: true,
+        };
+      }
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData?.error || `Proxy error (${response.status})`);
+      }
+
+      const data = await response.json();
+      const parsed = extractJson(data.content);
+      return { turn: normalizeTurnResponse(parsed), purchasedItems: [], usedMock: false };
+    } catch (err) {
+      if (err?.message?.includes('Proxy error') || err?.message?.includes('Gemini API error')) {
+        throw err;
+      }
+      // Network fallback to Demo Engine if static preview
+      const mock = generateMockTurn({ userMessage, location, npcState, gameState });
+      return {
+        turn: normalizeTurnResponse(mock.turn),
+        purchasedItems: mock.purchasedItems,
+        usedMock: true,
+      };
+    }
   }
 
-  const parsed = extractJson(content);
+  // 3. Optional OpenAI-compatible local key
+  if (mode === 'openai-local') {
+    const apiKey = import.meta.env.VITE_LLM_API_KEY.trim();
+    const apiUrl =
+      import.meta.env.VITE_LLM_API_URL?.trim() ||
+      'https://api.openai.com/v1/chat/completions';
+    const model = import.meta.env.VITE_LLM_MODEL?.trim() || 'gpt-4o-mini';
+
+    const formattedHistory = history.slice(-8).map((entry) => ({
+      role: entry.role === 'player' ? 'user' : 'assistant',
+      content:
+        entry.role === 'player'
+          ? entry.text
+          : JSON.stringify({
+              npc_reply_spoken: entry.spoken,
+              npc_reply_textbook: entry.textbook,
+              emotion: entry.emotion,
+            }),
+    }));
+
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.7,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: systemPrompt },
+          ...formattedHistory,
+          { role: 'user', content: userMessage },
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`LLM API error (${response.status}): ${errText.slice(0, 180)}`);
+    }
+
+    const data = await response.json();
+    const content = data?.choices?.[0]?.message?.content;
+    if (!content) throw new Error('Empty response from LLM endpoint.');
+    const parsed = extractJson(content);
+    return { turn: normalizeTurnResponse(parsed), purchasedItems: [], usedMock: false };
+  }
+
+  // 4. Built-in Demo Engine fallback
+  await new Promise((resolve) => setTimeout(resolve, 420));
+  const mock = generateMockTurn({ userMessage, location, npcState, gameState });
   return {
-    turn: normalizeTurnResponse(parsed),
-    purchasedItems: [],
-    usedMock: false,
+    turn: normalizeTurnResponse(mock.turn),
+    purchasedItems: mock.purchasedItems,
+    usedMock: true,
   };
 }

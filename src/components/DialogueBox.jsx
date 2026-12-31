@@ -9,6 +9,8 @@ import {
   MessageSquare,
   VolumeX,
   HelpCircle,
+  Bookmark,
+  BookmarkCheck,
   X,
 } from 'lucide-react';
 
@@ -17,7 +19,9 @@ export default function DialogueBox({
   history,
   isThinking,
   tts,
+  savedPhrases = [],
   onRevealFrench,
+  onToggleSavePhrase,
 }) {
   const [frenchRevealed, setFrenchRevealed] = useState(false);
   const [showEnglish, setShowEnglish] = useState(false);
@@ -25,6 +29,7 @@ export default function DialogueBox({
   const [textMode, setTextMode] = useState('spoken'); // 'spoken' | 'textbook'
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [showTranscriptLog, setShowTranscriptLog] = useState(false);
+  const [audioUnlocked, setAudioUnlocked] = useState(false);
 
   const lastSpokenIdRef = useRef(null);
 
@@ -39,7 +44,19 @@ export default function DialogueBox({
     latestNpcTurn?.explanation ||
     (latestNpcTurn?.id?.startsWith('init-') ? npc?.openingLine?.explanation : null);
 
-  // Strictly reset to Blindfold Mode (and close Explain/English) on every new NPC turn
+  // Unlock audio automatically on any user interaction on the page (for iOS/Android)
+  useEffect(() => {
+    if (audioUnlocked) return;
+    const unlock = () => setAudioUnlocked(true);
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [audioUnlocked]);
+
+  // Reset to Blindfold Mode (and close Explain/English) on every new NPC turn
   useEffect(() => {
     if (!latestNpcTurn) return;
     if (lastSpokenIdRef.current !== latestNpcTurn.id) {
@@ -47,13 +64,13 @@ export default function DialogueBox({
       setFrenchRevealed(false);
       setShowEnglish(false);
       setShowExplain(false);
-      if (autoSpeak && tts.isSupported) {
+      if (autoSpeak && tts.isSupported && audioUnlocked) {
         const lineToSpeak =
           textMode === 'spoken' ? latestNpcTurn.spoken : latestNpcTurn.textbook;
         tts.speak(lineToSpeak, { rate: 1.0 });
       }
     }
-  }, [latestNpcTurn, autoSpeak, textMode, tts]);
+  }, [latestNpcTurn, autoSpeak, textMode, tts, audioUnlocked]);
 
   const handleRevealFrench = () => {
     if (!frenchRevealed) {
@@ -74,9 +91,13 @@ export default function DialogueBox({
   };
 
   const handleReplay = (rate) => {
+    setAudioUnlocked(true);
     if (!activeFrenchText) return;
     tts.speak(activeFrenchText, { rate });
   };
+
+  const isPhraseSaved = (phrase) =>
+    savedPhrases.some((p) => p.phrase.toLowerCase() === phrase.toLowerCase());
 
   return (
     <section className="hud-panel flex flex-col gap-3.5 rounded-xl p-4 sm:p-5">
@@ -98,7 +119,6 @@ export default function DialogueBox({
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Spoken vs Textbook */}
           <div
             className="inline-flex rounded-lg border border-white/10 bg-[#0d1017] p-0.5 text-xs"
             role="group"
@@ -199,10 +219,21 @@ export default function DialogueBox({
             </p>
 
             {!frenchRevealed && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl px-4 text-center">
-                <span className="rounded-full border border-white/10 bg-[#13161f]/95 px-3.5 py-1.5 text-xs font-medium text-zinc-300 shadow-md">
-                  Listen first — or click Reveal French
-                </span>
+              <div className="absolute inset-0 flex items-center justify-center rounded-xl px-4 text-center">
+                {!audioUnlocked && tts.isSupported ? (
+                  <button
+                    type="button"
+                    onClick={() => handleReplay(1.0)}
+                    className="inline-flex items-center gap-2 rounded-full border border-amber-400/45 bg-[#13161f]/95 px-4 py-2 text-xs font-semibold text-amber-200 shadow-lg transition-colors hover:bg-amber-500/20"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                    Tap to hear {npc.name.split(' ')[0]}
+                  </button>
+                ) : (
+                  <span className="pointer-events-none rounded-full border border-white/10 bg-[#13161f]/95 px-3.5 py-1.5 text-xs font-medium text-zinc-300 shadow-md">
+                    Listen first — or click Reveal French
+                  </span>
+                )}
               </div>
             )}
 
@@ -342,24 +373,65 @@ export default function DialogueBox({
 
           {explanation?.key_phrases?.length > 0 && (
             <div className="space-y-1.5 pt-1">
-              <p className="text-xs font-medium text-zinc-400">Key Phrases</p>
+              <p className="text-xs font-medium text-zinc-400">
+                Key Phrases (tap to hear or save to Carnet)
+              </p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {explanation.key_phrases.map((item) => (
-                  <div
-                    key={item.phrase}
-                    className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5 text-xs"
-                  >
-                    <span className="font-semibold text-amber-200">
-                      “{item.phrase}”
-                    </span>{' '}
-                    <span className="text-zinc-300">— {item.meaning}</span>
-                    {item.note && (
-                      <p className="mt-1 leading-snug text-zinc-400">
-                        {item.note}
-                      </p>
-                    )}
-                  </div>
-                ))}
+                {explanation.key_phrases.map((item) => {
+                  const saved = isPhraseSaved(item.phrase);
+                  return (
+                    <div
+                      key={item.phrase}
+                      className="flex flex-col justify-between gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5 text-xs"
+                    >
+                      <div>
+                        <span className="font-semibold text-amber-200">
+                          “{item.phrase}”
+                        </span>{' '}
+                        <span className="text-zinc-300">— {item.meaning}</span>
+                        {item.note && (
+                          <p className="mt-1 leading-snug text-zinc-400">
+                            {item.note}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 pt-0.5">
+                        {tts.isSupported && (
+                          <button
+                            type="button"
+                            onClick={() => tts.speak(item.phrase, { rate: 0.75 })}
+                            className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-2 py-0.5 text-[11px] text-zinc-200 transition-colors hover:bg-amber-500/20 hover:text-amber-200"
+                          >
+                            <Volume2 className="h-3 w-3" />
+                            0.75x
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onToggleSavePhrase?.(item)}
+                          className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] transition-colors ${
+                            saved
+                              ? 'bg-amber-500/20 text-amber-200'
+                              : 'bg-white/[0.05] text-zinc-300 hover:bg-white/10'
+                          }`}
+                        >
+                          {saved ? (
+                            <>
+                              <BookmarkCheck className="h-3 w-3" />
+                              Saved
+                            </>
+                          ) : (
+                            <>
+                              <Bookmark className="h-3 w-3" />
+                              Save
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

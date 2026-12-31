@@ -5,8 +5,8 @@ import {
   Zap,
   Headphones,
   MapPin,
+  Bookmark,
   RotateCcw,
-  CheckCircle2,
   Download,
 } from 'lucide-react';
 import { formatGameTime } from '../hooks/useGameState';
@@ -14,23 +14,25 @@ import { formatGameTime } from '../hooks/useGameState';
 export default function HudBar({
   state,
   activeLocation,
-  activeMission,
-  demoMode,
+  engineMode,
   pwa,
   onOpenMap,
+  onOpenPhrasebook,
   onReset,
 }) {
   const [showIosHint, setShowIosHint] = useState(false);
-  const missionDone =
-    activeMission && state.completedMissions.includes(activeMission.id);
+  const isLive = engineMode !== 'demo';
 
   return (
     <header className="safe-top sticky top-0 z-30 border-b border-white/[0.07] bg-[#0c0e13]/95 px-4 py-2.5 backdrop-blur-md">
       <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2.5">
-        {/* Left: Brand + Map Drawer Trigger */}
-        <div className="flex items-center gap-2.5">
+        {/* Left: Brand + Day + Map Trigger */}
+        <div className="flex items-center gap-2">
           <span className="text-sm font-semibold tracking-tight text-zinc-100">
             Quartier Libre
+          </span>
+          <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
+            J{state.day}
           </span>
 
           <button
@@ -42,14 +44,20 @@ export default function HudBar({
             <span>{activeLocation?.name || 'Map'}</span>
           </button>
 
-          {demoMode && (
-            <span
-              className="hidden rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300/90 sm:inline"
-              title="Running in local Demo Mode. Add VITE_LLM_API_KEY in .env for live LLM."
-            >
-              Demo
-            </span>
-          )}
+          <span
+            className={`hidden rounded px-1.5 py-0.5 text-[10px] font-medium sm:inline ${
+              isLive
+                ? 'bg-emerald-500/15 text-emerald-300'
+                : 'bg-amber-500/10 text-amber-300/90'
+            }`}
+            title={
+              isLive
+                ? `Connected to live LLM (${engineMode})`
+                : 'Running in local Demo Mode. Add GEMINI_API_KEY in Vercel or VITE_GEMINI_API_KEY in .env.'
+            }
+          >
+            {isLive ? 'Gemini' : 'Demo'}
+          </span>
         </div>
 
         {/* Center: Clean Numeric Telemetry */}
@@ -78,14 +86,22 @@ export default function HudBar({
           </span>
         </div>
 
-        {/* Right: Mission Done + Install + Reset */}
+        {/* Right: Carnet + Install + Reset */}
         <div className="flex items-center gap-1.5">
-          {missionDone && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-emerald-300">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Done
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={onOpenPhrasebook}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors hover:border-amber-400/40 hover:bg-white/[0.07]"
+            title="Open saved French phrases (Carnet)"
+          >
+            <Bookmark className="h-3.5 w-3.5 text-amber-400" />
+            <span className="hidden sm:inline">Carnet</span>
+            {state.savedPhrases?.length > 0 && (
+              <span className="font-mono text-[10px] text-amber-300">
+                {state.savedPhrases.length}
+              </span>
+            )}
+          </button>
 
           {pwa?.canPromptInstall && (
             <button

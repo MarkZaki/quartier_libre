@@ -9,17 +9,18 @@
       "Use 'Je voudrais...' instead of 'Je veux...'",
       "Wrap up with 'Merci, bonne journée !' when paying"
     ],
-    "rewardText": "Unlocks Le Café + Breakfast Boost"
+    "rewardText": "Unlocks Le Café + Energy Boost"
   },
   {
     "id": "cafe_overhear",
     "title": "Terrace Chatter",
     "locationId": "cafe",
-    "summary": "Order an espresso at Café de la Place and catch Claire's spoken idioms.",
+    "summary": "Order a coffee from Claire at Café de la Place using 'vous', choose terrace or counter, and catch her spoken Parisian idioms.",
     "hints": [
-      "Listen for dropped 'ne' negations",
-      "Use 'Un allongé, s'il vous plaît'"
+      "Keep using 'vous' with Claire ('Bonjour, je vais prendre...')",
+      "Order 'un allongé', 'un noisette', or 'un café crème'",
+      "Reply 'En terrasse, merci !' to wrap up"
     ],
-    "rewardText": "Phase 2 Preview"
+    "rewardText": "Unlocks La Colocation Preview"
   }
 ]

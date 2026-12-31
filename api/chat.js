@@ -37,7 +37,7 @@ export default async function handler(req, res) {
         },
       });
       userParts.push({
-        text: 'The player spoke this French audio clip. Transcribe exactly what they said into "player_transcript" in your JSON output, then react in character as the NPC.',
+        text: 'The player (a French learner, possibly with a non-native accent) spoke this French audio clip. 1) Carefully transcribe verbatim what they said in French into "player_transcript". 2) If the audio is silent, cut off, or unintelligible, set "player_transcript" to "(inaudible)", set emotion to "confused" and mood_delta to 0 (do NOT get annoyed at microphone glitches), and politely ask them to repeat. 3) Otherwise, react naturally in character—never penalize accent, only register/word choice.',
       });
     } else {
       userParts.push({ text: userMessage });

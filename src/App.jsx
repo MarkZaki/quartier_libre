@@ -37,6 +37,7 @@ export default function App() {
   const [errorBanner, setErrorBanner] = useState(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [phrasebookOpen, setPhrasebookOpen] = useState(false);
+  const [lastAudioUrl, setLastAudioUrl] = useState(null);
 
   const engineMode = getEngineMode();
   const useNativeAudio =
@@ -57,6 +58,7 @@ export default function App() {
 
   const handlePlayerSubmit = async (text) => {
     setErrorBanner(null);
+    setLastAudioUrl(null);
     addPlayerMessage(activeLocation.id, text);
     setIsThinking(true);
 
@@ -88,8 +90,9 @@ export default function App() {
     }
   };
 
-  const handlePlayerAudioSubmit = async ({ base64, mimeType }) => {
+  const handlePlayerAudioSubmit = async ({ base64, mimeType, audioUrl }) => {
     setErrorBanner(null);
+    setLastAudioUrl(audioUrl || null);
     setIsThinking(true);
 
     try {
@@ -166,12 +169,14 @@ export default function App() {
 
         <CoachNoteDrawer
           note={state.latestCoachNote}
+          lastAudioUrl={lastAudioUrl}
           day={state.day}
           activeMission={activeMission}
           missionCompleted={missionCompleted}
           tts={tts}
           onNextDay={() => {
             tts.stop();
+            setLastAudioUrl(null);
             nextDay();
           }}
         />

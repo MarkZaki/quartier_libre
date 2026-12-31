@@ -37,6 +37,7 @@ const REGISTER_STYLES = {
 
 export default function CoachNoteDrawer({
   note,
+  lastAudioUrl,
   day,
   activeMission,
   missionCompleted,
@@ -47,6 +48,12 @@ export default function CoachNoteDrawer({
 
   const registerMeta =
     REGISTER_STYLES[note?.registerFeedback] || REGISTER_STYLES.appropriate;
+
+  const playUserRecording = () => {
+    if (!lastAudioUrl) return;
+    const audio = new Audio(lastAudioUrl);
+    audio.play().catch(() => {});
+  };
 
   return (
     <section className="rounded-xl border border-white/[0.08] bg-[#13161f] px-4 py-3">
@@ -83,6 +90,29 @@ export default function CoachNoteDrawer({
             <p className="text-xs leading-relaxed text-zinc-300">
               {note?.tip}
             </p>
+
+            {/* What the AI heard you say */}
+            {note?.lastPlayerMessage && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-white/[0.025] px-2.5 py-1.5 text-xs">
+                <span className="text-[11px] font-medium text-zinc-400">
+                  You said:
+                </span>
+                <span className="text-zinc-200">
+                  “{note.lastPlayerMessage}”
+                </span>
+                {lastAudioUrl && (
+                  <button
+                    type="button"
+                    onClick={playUserRecording}
+                    className="inline-flex items-center gap-1 rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-zinc-300 transition-colors hover:bg-white/15 hover:text-zinc-100"
+                    title="Play back your voice recording"
+                  >
+                    <Volume2 className="h-3 w-3" />
+                    My audio
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Say it like a local — Natural French Rewrite */}
             {note?.naturalRewrite && (

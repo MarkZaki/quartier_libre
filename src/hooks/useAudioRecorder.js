@@ -24,6 +24,78 @@ function blobToBase64(blob) {
   });
 }
 
+function encodeMonoWav(audioBuffer, targetSampleRate = 16000) {
+  const numChannels = audioBuffer.numberOfChannels;
+  const srcRate = audioBuffer.sampleRate;
+  const srcLen = audioBuffer.length;
+
+  // Mix down to mono
+  const mono = new Float32Array(srcLen);
+  for (let c = 0; c < numChannels; c += 1) {
+    const ch = audioBuffer.getChannelData(c);
+    for (let i = 0; i < srcLen; i += 1) {
+      mono[i] += ch[i] / numChannels;
+    }
+  }
+
+  // Linear downsample to 16kHz for compact, crystal-clear speech WAV
+  const ratio = srcRate / targetSampleRate;
+  const outLen = Math.max(1, Math.round(srcLen / ratio));
+  const pcm = new Int16Array(outLen);
+  for (let i = 0; i < outLen; i += 1) {
+    const pos = i * ratio;
+    const idx = Math.floor(pos);
+    const frac = pos - idx;
+    const s0 = mono[idx] ?? 0;
+    const s1 = mono[Math.min(idx + 1, srcLen - 1)] ?? s0;
+    const sample = Math.max(-1, Math.min(1, s0 + (s1 - s0) * frac));
+    pcm[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+  }
+
+  const buffer = new ArrayBuffer(44 + pcm.length * 2);
+  const view = new DataView(buffer);
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i += 1) {
+      view.setUint8(offset + i, str.charCodeAt(i));
+    }
+  };
+
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + pcm.length * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true); // PCM header size
+  view.setUint16(20, 1, true); // PCM format
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, targetSampleRate, true);
+  view.setUint32(28, targetSampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, pcm.length * 2, true);
+
+  let offset = 44;
+  for (let i = 0; i < pcm.length; i += 1) {
+    view.setInt16(offset, pcm[i], true);
+    offset += 2;
+  }
+
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+async function convertBlobToCleanWav(blob) {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return blob;
+  const ctx = new AudioCtx();
+  try {
+    const arrayBuffer = await blob.arrayBuffer();
+    const decoded = await ctx.decodeAudioData(arrayBuffer);
+    return encodeMonoWav(decoded, 16000);
+  } finally {
+    ctx.close().catch(() => {});
+  }
+}
+
 export function useAudioRecorder() {
   const isSupported =
     typeof window !== 'undefined' &&
@@ -32,7 +104,7 @@ export function useAudioRecorder() {
     typeof MediaRecorder !== 'undefined';
 
   const [isRecording, setIsRecording] = useState(false);
-  const [audioLevel, setAudioLevel] = useState(0); // 0..100 live mic meter
+  const [audioLevel, setAudioLevel] = useState(0);
   const [activeMicLabel, setActiveMicLabel] = useState(null);
   const [error, setError] = useState(null);
 
@@ -111,7 +183,7 @@ export function useAudioRecorder() {
           rafRef.current = requestAnimationFrame(tick);
         }
       } catch {
-        // Meter is optional; recording still proceeds
+        // Meter is optional
       }
 
       const mimeType = pickAudioMimeType();
@@ -126,22 +198,33 @@ export function useAudioRecorder() {
       };
 
       recorder.onstop = async () => {
-        const finalMime = (recorder.mimeType || mimeType || 'audio/webm').split(';')[0];
-        const blob = new Blob(chunksRef.current, { type: finalMime });
+        const rawMime = (recorder.mimeType || mimeType || 'audio/webm').split(';')[0];
+        const rawBlob = new Blob(chunksRef.current, { type: rawMime });
         chunksRef.current = [];
         cleanupAudio();
 
         if (resolveStopRef.current) {
           const resolve = resolveStopRef.current;
           resolveStopRef.current = null;
-          if (blob.size < 400) {
-            setError('Recording was too short. Hold/speak a full French phrase and tap Stop.');
+          if (rawBlob.size < 400) {
+            setError('Recording was too short. Speak a full French phrase, then click Stop.');
             resolve(null);
             return;
           }
           try {
-            const base64 = await blobToBase64(blob);
-            resolve({ base64, mimeType: finalMime });
+            let finalBlob = rawBlob;
+            try {
+              finalBlob = await convertBlobToCleanWav(rawBlob);
+            } catch {
+              finalBlob = rawBlob;
+            }
+            const base64 = await blobToBase64(finalBlob);
+            const audioUrl = URL.createObjectURL(finalBlob);
+            resolve({
+              base64,
+              mimeType: finalBlob.type || rawMime,
+              audioUrl,
+            });
           } catch {
             setError('Could not process audio clip. Try again or type below.');
             resolve(null);
@@ -150,7 +233,8 @@ export function useAudioRecorder() {
       };
 
       mediaRecorderRef.current = recorder;
-      recorder.start(200);
+      // Single clean container (no timeslice fragmentation)
+      recorder.start();
       setIsRecording(true);
       return true;
     } catch (err) {

@@ -31,13 +31,13 @@ export default async function handler(req, res) {
     const userParts = [];
     if (audioBase64) {
       userParts.push({
-        inline_data: {
-          mime_type: audioMimeType || 'audio/webm',
+        inlineData: {
+          mimeType: audioMimeType || 'audio/wav',
           data: audioBase64,
         },
       });
       userParts.push({
-        text: 'The player (a French learner, possibly with a non-native accent) spoke this French audio clip. 1) Carefully transcribe verbatim what they said in French into "player_transcript". 2) If the audio is silent, cut off, or unintelligible, set "player_transcript" to "(inaudible)", set emotion to "confused" and mood_delta to 0 (do NOT get annoyed at microphone glitches), and politely ask them to repeat. 3) Otherwise, react naturally in character—never penalize accent, only register/word choice.',
+        text: 'IMPORTANT: The player (a French learner, possibly with a non-native accent) spoke the attached audio clip. 1) You MUST transcribe verbatim what they said in French into the "player_transcript" JSON field (never null). 2) If the audio is silent, cut off, or unintelligible, set "player_transcript" to "(inaudible)", set emotion to "confused" and mood_delta to 0 (do NOT get annoyed at mic glitches), and politely ask them to repeat. 3) Otherwise react naturally in character—never penalize accent, only register/word choice.',
       });
     } else {
       userParts.push({ text: userMessage });
@@ -73,7 +73,7 @@ export default async function handler(req, res) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        system_instruction: {
+        systemInstruction: {
           parts: [{ text: systemPrompt }],
         },
         contents,

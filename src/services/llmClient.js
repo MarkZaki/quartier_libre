@@ -9,6 +9,9 @@ const VALID_EMOTIONS = new Set([
 
 export function getEngineMode() {
   if (import.meta.env.VITE_GEMINI_API_KEY?.trim()) return 'gemini-local';
+  if (typeof __HAS_SERVER_GEMINI_KEY__ !== 'undefined' && __HAS_SERVER_GEMINI_KEY__) {
+    return 'gemini-proxy';
+  }
   if (import.meta.env.VITE_LLM_API_KEY?.trim()) return 'openai-local';
   if (!import.meta.env.DEV) return 'gemini-proxy';
   return 'demo';
@@ -66,7 +69,7 @@ RULES:
   "mission_completed": boolean,
   "coach_tip": "string (1 concise English sentence explaining the best phrasing or praising good French)",
   "natural_rewrite": "string (1 natural Parisian French sentence showing the ideal way to say what the player meant)",
-  "player_transcript": "string (when audio is provided, exact French transcript of what the player spoke; otherwise null)",
+  "player_transcript": "string (REQUIRED whenever audio is attached: verbatim French transcription of what the player spoke; set to null only for typed text turns)",
   "explanation": {
     "conveyed_meaning": "string (what the NPC really means, their emotional subtext and social intent)",
     "why_said_like_that": "string (why they chose this phrasing: spoken vs textbook differences, idioms, register, or French cultural nuance)",
@@ -779,13 +782,13 @@ async function callGeminiDirect({
   const userParts = [];
   if (audioBase64) {
     userParts.push({
-      inline_data: {
-        mime_type: audioMimeType || 'audio/webm',
+      inlineData: {
+        mimeType: audioMimeType || 'audio/wav',
         data: audioBase64,
       },
     });
     userParts.push({
-      text: 'The player (a French learner, possibly with a non-native accent) spoke this French audio clip. 1) Carefully transcribe verbatim what they said in French into "player_transcript". 2) If the audio is silent, cut off, or unintelligible, set "player_transcript" to "(inaudible)", set emotion to "confused" and mood_delta to 0 (do NOT get annoyed at microphone glitches), and politely ask them to repeat. 3) Otherwise, react naturally in character—never penalize accent, only register/word choice.',
+      text: 'IMPORTANT: The player (a French learner, possibly with a non-native accent) spoke the attached audio clip. 1) You MUST transcribe verbatim what they said in French into the "player_transcript" JSON field (never null). 2) If the audio is silent, cut off, or unintelligible, set "player_transcript" to "(inaudible)", set emotion to "confused" and mood_delta to 0 (do NOT get annoyed at mic glitches), and politely ask them to repeat. 3) Otherwise react naturally in character—never penalize accent, only register/word choice.',
     });
   } else {
     userParts.push({ text: userMessage });
@@ -821,7 +824,7 @@ async function callGeminiDirect({
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      system_instruction: { parts: [{ text: systemPrompt }] },
+      systemInstruction: { parts: [{ text: systemPrompt }] },
       contents,
       generationConfig: {
         temperature: 0.7,
@@ -893,6 +896,11 @@ export async function sendTurnToLLM({
       });
 
       if (response.status === 503 || response.status === 404) {
+        if (audioBase64) {
+          throw new Error(
+            'Gemini API key is not active on /api/chat yet, so voice audio could not be transcribed. Add GEMINI_API_KEY in .env (and restart dev server) or Vercel.'
+          );
+        }
         // Server key not set yet or static host without /api/chat — gracefully use Demo Engine
         const mock = generateMockTurn({ userMessage, location, npcState, gameState });
         return {

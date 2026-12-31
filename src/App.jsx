@@ -108,7 +108,7 @@ export default function App() {
         history: locationHistory,
       });
 
-      const spokenText = turn.player_transcript || '(Voice reply)';
+      const spokenText = turn.player_transcript || '(No transcript returned)';
       addPlayerMessage(activeLocation.id, spokenText);
 
       applyTurnResult({

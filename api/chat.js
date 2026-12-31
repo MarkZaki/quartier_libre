@@ -14,10 +14,33 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { systemPrompt, history = [], userMessage } = req.body || {};
+    const {
+      systemPrompt,
+      history = [],
+      userMessage,
+      audioBase64,
+      audioMimeType,
+    } = req.body || {};
 
-    if (!systemPrompt || !userMessage) {
-      return res.status(400).json({ error: 'Missing systemPrompt or userMessage' });
+    if (!systemPrompt || (!userMessage && !audioBase64)) {
+      return res
+        .status(400)
+        .json({ error: 'Missing systemPrompt and userMessage or audioBase64' });
+    }
+
+    const userParts = [];
+    if (audioBase64) {
+      userParts.push({
+        inline_data: {
+          mime_type: audioMimeType || 'audio/webm',
+          data: audioBase64,
+        },
+      });
+      userParts.push({
+        text: 'The player spoke this French audio clip. Transcribe exactly what they said into "player_transcript" in your JSON output, then react in character as the NPC.',
+      });
+    } else {
+      userParts.push({ text: userMessage });
     }
 
     const contents = [
@@ -38,7 +61,7 @@ export default async function handler(req, res) {
       })),
       {
         role: 'user',
-        parts: [{ text: userMessage }],
+        parts: userParts,
       },
     ];
 

@@ -66,6 +66,7 @@ RULES:
   "mission_completed": boolean,
   "coach_tip": "string (1 concise English sentence explaining the best phrasing or praising good French)",
   "natural_rewrite": "string (1 natural Parisian French sentence showing the ideal way to say what the player meant)",
+  "player_transcript": "string (when audio is provided, exact French transcript of what the player spoke; otherwise null)",
   "explanation": {
     "conveyed_meaning": "string (what the NPC really means, their emotional subtext and social intent)",
     "why_said_like_that": "string (why they chose this phrasing: spoken vs textbook differences, idioms, register, or French cultural nuance)",
@@ -136,6 +137,10 @@ function normalizeTurnResponse(raw) {
     natural_rewrite:
       typeof raw?.natural_rewrite === 'string' && raw.natural_rewrite.trim()
         ? raw.natural_rewrite.trim()
+        : null,
+    player_transcript:
+      typeof raw?.player_transcript === 'string' && raw.player_transcript.trim()
+        ? raw.player_transcript.trim()
         : null,
     explanation: normalizeExplanation(raw?.explanation, english, coachTip),
   };
@@ -762,7 +767,30 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
   };
 }
 
-async function callGeminiDirect({ apiKey, model, systemPrompt, history, userMessage }) {
+async function callGeminiDirect({
+  apiKey,
+  model,
+  systemPrompt,
+  history,
+  userMessage,
+  audioBase64,
+  audioMimeType,
+}) {
+  const userParts = [];
+  if (audioBase64) {
+    userParts.push({
+      inline_data: {
+        mime_type: audioMimeType || 'audio/webm',
+        data: audioBase64,
+      },
+    });
+    userParts.push({
+      text: 'The player spoke this French audio clip. Transcribe exactly what they said into "player_transcript" in your JSON output, then react in character as the NPC.',
+    });
+  } else {
+    userParts.push({ text: userMessage });
+  }
+
   const contents = [
     ...history.slice(-8).map((entry) => ({
       role: entry.role === 'player' ? 'user' : 'model',
@@ -781,7 +809,7 @@ async function callGeminiDirect({ apiKey, model, systemPrompt, history, userMess
     })),
     {
       role: 'user',
-      parts: [{ text: userMessage }],
+      parts: userParts,
     },
   ];
 
@@ -815,6 +843,8 @@ async function callGeminiDirect({ apiKey, model, systemPrompt, history, userMess
 
 export async function sendTurnToLLM({
   userMessage,
+  audioBase64 = null,
+  audioMimeType = null,
   location,
   npc,
   npcState,
@@ -840,6 +870,8 @@ export async function sendTurnToLLM({
       systemPrompt,
       history,
       userMessage,
+      audioBase64,
+      audioMimeType,
     });
     const parsed = extractJson(content);
     return { turn: normalizeTurnResponse(parsed), purchasedItems: [], usedMock: false };
@@ -851,7 +883,13 @@ export async function sendTurnToLLM({
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ systemPrompt, history, userMessage }),
+        body: JSON.stringify({
+          systemPrompt,
+          history,
+          userMessage,
+          audioBase64,
+          audioMimeType,
+        }),
       });
 
       if (response.status === 503 || response.status === 404) {

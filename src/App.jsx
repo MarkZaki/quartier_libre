@@ -4,6 +4,7 @@ import npcsData from './data/npcs.json';
 import missionsData from './data/missions.json';
 import { useGameState } from './hooks/useGameState';
 import { useSpeechToText } from './hooks/useSpeechToText';
+import { useAudioRecorder } from './hooks/useAudioRecorder';
 import { useTextToSpeech } from './hooks/useTextToSpeech';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import { sendTurnToLLM, getEngineMode } from './services/llmClient';
@@ -28,6 +29,7 @@ export default function App() {
   } = useGameState();
 
   const stt = useSpeechToText({ lang: 'fr-FR' });
+  const recorder = useAudioRecorder();
   const tts = useTextToSpeech();
   const pwa = usePwaInstall();
 
@@ -37,6 +39,8 @@ export default function App() {
   const [phrasebookOpen, setPhrasebookOpen] = useState(false);
 
   const engineMode = getEngineMode();
+  const useNativeAudio =
+    engineMode === 'gemini-local' || engineMode === 'gemini-proxy';
   const activeLocation =
     locationsData.find((l) => l.id === state.activeLocationId) || locationsData[0];
   const activeNpc = npcsData[activeLocation.npcId] || npcsData.marcel;
@@ -78,6 +82,43 @@ export default function App() {
       setErrorBanner(
         err?.message ||
           'Failed to reach Gemini API. Check your API key or clear .env to use Demo Mode.'
+      );
+    } finally {
+      setIsThinking(false);
+    }
+  };
+
+  const handlePlayerAudioSubmit = async ({ base64, mimeType }) => {
+    setErrorBanner(null);
+    setIsThinking(true);
+
+    try {
+      const { turn, purchasedItems } = await sendTurnToLLM({
+        userMessage: '',
+        audioBase64: base64,
+        audioMimeType: mimeType,
+        location: activeLocation,
+        npc: activeNpc,
+        npcState: activeNpcState,
+        gameState: state,
+        mission: activeMission,
+        history: locationHistory,
+      });
+
+      const spokenText = turn.player_transcript || '(Voice reply)';
+      addPlayerMessage(activeLocation.id, spokenText);
+
+      applyTurnResult({
+        locationId: activeLocation.id,
+        npcId: activeNpc.id,
+        turn,
+        purchasedItems,
+        playerMessage: spokenText,
+      });
+    } catch (err) {
+      setErrorBanner(
+        err?.message ||
+          'Failed to process voice reply with Gemini. Check your API key or type below.'
       );
     } finally {
       setIsThinking(false);
@@ -137,10 +178,17 @@ export default function App() {
 
         <VoiceInputBar
           locationId={activeLocation.id}
+          useNativeAudio={useNativeAudio}
+          recorder={recorder}
           stt={stt}
           disabled={isThinking}
           onSubmit={handlePlayerSubmit}
-          onBeforeListen={() => tts.stop()}
+          onSubmitAudio={handlePlayerAudioSubmit}
+          onBeforeListen={() => {
+            const wasSpeaking = tts.isSpeaking;
+            tts.stop();
+            return wasSpeaking;
+          }}
         />
       </main>
 

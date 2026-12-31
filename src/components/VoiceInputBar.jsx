@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Mic, MicOff, Send } from 'lucide-react';
+import { Mic, Square, Send } from 'lucide-react';
 
 const PROMPTS_BY_LOCATION = {
   boulangerie: [
@@ -42,59 +42,93 @@ const PROMPTS_BY_LOCATION = {
 
 export default function VoiceInputBar({
   locationId = 'boulangerie',
+  useNativeAudio = false,
+  recorder,
   stt,
   disabled,
   onSubmit,
+  onSubmitAudio,
   onBeforeListen,
 }) {
+  const [input, setInput] = useState('');
   const quickPrompts =
     PROMPTS_BY_LOCATION[locationId] || PROMPTS_BY_LOCATION.boulangerie;
-  const [input, setInput] = useState('');
 
   useEffect(() => {
-    if (stt.transcript) {
+    if (!useNativeAudio && stt.transcript) {
       setInput(stt.transcript);
     }
-  }, [stt.transcript]);
+  }, [useNativeAudio, stt.transcript]);
+
+  const isActiveMic = useNativeAudio ? recorder.isRecording : stt.isListening;
+  const micSupported = useNativeAudio ? recorder.isSupported : stt.isSupported;
+  const activeError = useNativeAudio ? recorder.error : stt.error;
 
   const displayValue =
-    stt.isListening && stt.interimTranscript
+    !useNativeAudio && stt.isListening && stt.interimTranscript
       ? `${input ? `${input} ` : ''}${stt.interimTranscript}`
       : input;
 
-  const handleSend = (e) => {
+  const handleStopAndSendAudio = async () => {
+    const clip = await recorder.stopRecording();
+    if (clip?.base64) {
+      onSubmitAudio?.(clip);
+    }
+  };
+
+  const handleSend = async (e) => {
     e?.preventDefault();
+    if (disabled) return;
+
+    if (useNativeAudio && recorder.isRecording) {
+      await handleStopAndSendAudio();
+      return;
+    }
+
     const cleaned = displayValue.trim();
-    if (!cleaned || disabled) return;
-    if (stt.isListening) {
-      stt.abortListening();
+    if (!cleaned) return;
+    if (!useNativeAudio && stt.isListening) {
+      stt.stopListening();
     }
     onSubmit(cleaned);
     setInput('');
     stt.resetTranscript();
   };
 
-  const toggleMic = () => {
+  const toggleMic = async () => {
+    if (useNativeAudio) {
+      if (recorder.isRecording) {
+        await handleStopAndSendAudio();
+      } else {
+        onBeforeListen?.();
+        await recorder.startRecording();
+      }
+      return;
+    }
+
     if (stt.isListening) {
       stt.stopListening();
     } else {
-      onBeforeListen?.();
-      stt.startListening();
+      const wasSpeaking = onBeforeListen?.();
+      stt.startListening({ delayMs: wasSpeaking ? 300 : 0 });
     }
   };
 
-  // Single calm status line so layout never jumps when toggling mic
-  const statusText = stt.error
-    ? stt.error
-    : stt.isListening
-      ? stt.micStatus === 'speech'
-        ? 'Recognizing French speech — click Mic or Send when done.'
-        : stt.micStatus === 'sound'
-          ? 'Hearing audio — keep speaking in French...'
-          : `Listening (fr-FR)${stt.activeMicLabel ? ` · ${stt.activeMicLabel}` : ''}...`
-      : !stt.isSupported
-        ? 'Voice input unavailable in this browser — type in French above.'
-        : 'Speak in French or type your reply.';
+  const statusText = activeError
+    ? activeError
+    : useNativeAudio
+      ? recorder.isRecording
+        ? `Recording French audio${recorder.activeMicLabel ? ` · ${recorder.activeMicLabel}` : ''} — click Stop to send`
+        : 'Click Mic to speak directly to Gemini, or type in French.'
+      : stt.isListening
+        ? stt.micStatus === 'speech'
+          ? 'Recognizing French speech...'
+          : stt.micStatus === 'sound'
+            ? 'Hearing audio — keep speaking in French...'
+            : `Listening (fr-FR)${stt.activeMicLabel ? ` · ${stt.activeMicLabel}` : ''}...`
+        : !stt.isSupported
+          ? 'Voice input unavailable in this browser — type in French above.'
+          : 'Speak in French or type your reply.';
 
   return (
     <section className="hud-panel flex flex-col gap-2.5 rounded-xl p-4">
@@ -102,24 +136,28 @@ export default function VoiceInputBar({
         <button
           type="button"
           onClick={toggleMic}
-          disabled={disabled || !stt.isSupported}
+          disabled={disabled || !micSupported}
           title={
-            stt.isSupported
-              ? stt.isListening
-                ? 'Stop listening'
-                : 'Speak in French (fr-FR)'
-              : 'Web Speech API not supported in this browser'
+            micSupported
+              ? isActiveMic
+                ? useNativeAudio
+                  ? 'Stop recording and send to Gemini'
+                  : 'Stop listening'
+                : useNativeAudio
+                  ? 'Record French voice reply for Gemini'
+                  : 'Speak in French (fr-FR)'
+              : 'Voice input not supported in this browser'
           }
           className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition-colors ${
-            stt.isListening
+            isActiveMic
               ? 'border-rose-500 bg-rose-500/20 text-rose-300'
-              : stt.isSupported
+              : micSupported
                 ? 'border-white/10 bg-white/[0.04] text-zinc-200 hover:border-amber-400/50 hover:text-amber-200'
                 : 'cursor-not-allowed border-white/[0.06] bg-transparent text-zinc-600'
           }`}
         >
-          {stt.isListening ? (
-            <MicOff className="h-5 w-5" />
+          {isActiveMic ? (
+            <Square className="h-4 w-4 fill-current" />
           ) : (
             <Mic className="h-5 w-5" />
           )}
@@ -129,33 +167,59 @@ export default function VoiceInputBar({
           type="text"
           value={displayValue}
           onChange={(e) => setInput(e.target.value)}
-          disabled={disabled}
-          placeholder="Répondez en français..."
-          className="h-11 flex-1 rounded-lg border border-white/10 bg-[#0d1017] px-3.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition-colors focus:border-amber-400/60 disabled:opacity-50"
+          disabled={disabled || (useNativeAudio && recorder.isRecording)}
+          placeholder={
+            useNativeAudio && recorder.isRecording
+              ? 'Enregistrement en cours... Parlez en français'
+              : 'Répondez en français...'
+          }
+          className="h-11 flex-1 rounded-lg border border-white/10 bg-[#0d1017] px-3.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition-colors focus:border-amber-400/60 disabled:opacity-60"
         />
 
         <button
           type="submit"
-          disabled={disabled || !displayValue.trim()}
+          disabled={
+            disabled ||
+            !(
+              (useNativeAudio && recorder.isRecording) ||
+              displayValue.trim().length > 0
+            )
+          }
           className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-amber-500 px-4 text-xs font-semibold text-zinc-950 transition-colors hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
         >
           <Send className="h-4 w-4" />
-          <span className="hidden sm:inline">Send</span>
+          <span className="hidden sm:inline">
+            {useNativeAudio && recorder.isRecording ? 'Send Voice' : 'Send'}
+          </span>
         </button>
       </form>
 
-      {/* Fixed-height status slot (prevents layout jitter) */}
-      <p
-        className={`min-h-[18px] text-xs ${
-          stt.error
-            ? 'text-amber-300'
-            : stt.isListening
-              ? 'text-rose-300'
-              : 'text-zinc-500'
-        }`}
-      >
-        {statusText}
-      </p>
+      {/* Fixed-height status row + live mic meter when recording */}
+      <div className="flex min-h-[18px] items-center justify-between gap-3">
+        <p
+          className={`truncate text-xs ${
+            activeError
+              ? 'text-amber-300'
+              : isActiveMic
+                ? 'text-rose-300'
+                : 'text-zinc-500'
+          }`}
+        >
+          {statusText}
+        </p>
+
+        {useNativeAudio && recorder.isRecording && (
+          <div
+            className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-zinc-800"
+            title="Live microphone input level"
+          >
+            <div
+              className="h-full bg-emerald-400 transition-all duration-75"
+              style={{ width: `${Math.max(6, recorder.audioLevel)}%` }}
+            />
+          </div>
+        )}
+      </div>
 
       {/* Quick-reply chips */}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -163,7 +227,7 @@ export default function VoiceInputBar({
           <button
             key={chip.label}
             type="button"
-            disabled={disabled}
+            disabled={disabled || (useNativeAudio && recorder.isRecording)}
             onClick={() => setInput(chip.text)}
             className="rounded-md border border-white/[0.08] bg-white/[0.02] px-2.5 py-1 text-xs text-zinc-400 transition-colors hover:border-amber-400/40 hover:text-amber-200 disabled:opacity-40"
             title={chip.text}

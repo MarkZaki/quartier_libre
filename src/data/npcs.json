@@ -13,7 +13,28 @@
       "npc_reply_spoken": "Bonjour ! Alors, qu'est-ce qui vous ferait plaisir ce matin ? La tradition vient tout juste de sortir du four.",
       "npc_reply_textbook": "Bonjour ! Que désirez-vous acheter ce matin ? La baguette tradition vient tout juste de sortir du four.",
       "english_translation": "Hello! So, what can I get for you this morning? The tradition baguette just came out of the oven.",
-      "emotion": "neutral"
+      "emotion": "neutral",
+      "explanation": {
+        "conveyed_meaning": "He's giving you a warm, brisk Parisian shop greeting and proudly nudging you toward his freshly baked baguette tradition.",
+        "why_said_like_that": "French bakers rarely say 'Que voulez-vous ?' (too blunt). Instead they use the polite conditional 'qu'est-ce qui vous ferait plaisir ?' (literally 'what would please you?') and shorten 'baguette tradition' to simply 'la tradition'.",
+        "key_phrases": [
+          {
+            "phrase": "qu'est-ce qui vous ferait plaisir",
+            "meaning": "what can I get for you",
+            "note": "Literally 'what would make you happy'—standard warm shopkeeper phrasing using 'vous'."
+          },
+          {
+            "phrase": "La tradition",
+            "meaning": "the tradition baguette",
+            "note": "In France, asking for 'une tradition' means the artisanal sourdough baguette, not the cheaper industrial baguette."
+          },
+          {
+            "phrase": "vient tout juste de sortir",
+            "meaning": "literally just came out",
+            "note": "'Venir de + infinitive' expresses the recent past ('just did something'); 'tout juste' adds 'moments ago'."
+          }
+        ]
+      }
     }
   },
   "claire": {
@@ -30,7 +51,18 @@
       "npc_reply_spoken": "Salut... euh, bonjour ! Je vous sers quoi ?",
       "npc_reply_textbook": "Bonjour ! Que puis-je vous servir ?",
       "english_translation": "Hi... uh, hello! What can I get you?",
-      "emotion": "neutral"
+      "emotion": "neutral",
+      "explanation": {
+        "conveyed_meaning": "She's friendly and busy—she almost slipped into casual 'salut' before catching herself and switching to polite 'bonjour' + 'vous'.",
+        "why_said_like_that": "In spoken French, putting 'quoi' at the end ('Je vous sers quoi ?') is much more natural and faster than formal inversion ('Que puis-je vous servir ?').",
+        "key_phrases": [
+          {
+            "phrase": "Je vous sers quoi ?",
+            "meaning": "What can I serve/get you?",
+            "note": "Everyday spoken question order (subject + verb + 'quoi') used across Parisian cafés."
+          }
+        ]
+      }
     }
   },
   "lucas": {
@@ -47,7 +79,18 @@
       "npc_reply_spoken": "T'as pensé au loyer ou pas encore ?",
       "npc_reply_textbook": "As-tu pensé au loyer ou pas encore ?",
       "english_translation": "Did you think about rent yet or not?",
-      "emotion": "neutral"
+      "emotion": "neutral",
+      "explanation": {
+        "conveyed_meaning": "A casual, friendly roommate reminder about rent—not angry, just checking in.",
+        "why_said_like_that": "With roommates, French uses 'tu' and contracts 'tu as' into 't'as' in speech.",
+        "key_phrases": [
+          {
+            "phrase": "T'as pensé à...",
+            "meaning": "Did you remember/think about...",
+            "note": "Spoken contraction of 'tu as'—very common with friends, never used in formal writing."
+          }
+        ]
+      }
     }
   },
   "agent_ratp": {
@@ -64,7 +107,18 @@
       "npc_reply_spoken": "Ligne 12 perturbée, faut prendre la 2 jusqu'à Anvers.",
       "npc_reply_textbook": "La ligne 12 est perturbée, il faut prendre la ligne 2 jusqu'à Anvers.",
       "english_translation": "Line 12 is disrupted, you need to take Line 2 to Anvers.",
-      "emotion": "impatient"
+      "emotion": "impatient",
+      "explanation": {
+        "conveyed_meaning": "She's rushing to move commuters along during a service disruption and giving you the fastest detour.",
+        "why_said_like_that": "In fast spoken French, 'il faut' routinely drops 'il' to become 'faut', and metro lines are called simply 'la 2' instead of 'la ligne 2'.",
+        "key_phrases": [
+          {
+            "phrase": "faut prendre la 2",
+            "meaning": "you have to take Line 2",
+            "note": "Spoken shorthand for 'il faut prendre la ligne 2'."
+          }
+        ]
+      }
     }
   },
   "sophie": {
@@ -81,7 +135,18 @@
       "npc_reply_spoken": "On jette un œil aux courbes de convergence avant le café ?",
       "npc_reply_textbook": "Pouvons-nous examiner les courbes de convergence avant le café ?",
       "english_translation": "Shall we take a look at the convergence curves before coffee?",
-      "emotion": "neutral"
+      "emotion": "neutral",
+      "explanation": {
+        "conveyed_meaning": "She's collegial and focused—inviting you to do a quick review together before taking a coffee break.",
+        "why_said_like_that": "Even in professional French workplaces, 'on' replaces 'nous' in speech, and 'jeter un œil' ('throw an eye') is the natural idiom for 'take a quick look'.",
+        "key_phrases": [
+          {
+            "phrase": "On jette un œil",
+            "meaning": "Shall we take a quick look",
+            "note": "'On' + present tense with rising intonation is the most natural way to say 'Shall we...?'"
+          }
+        ]
+      }
     }
   }
 }

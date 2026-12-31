@@ -35,7 +35,8 @@ RULES:
    - "npc_reply_textbook": clean, formal textbook French with the exact same meaning.
 5. Keep replies concise (1-2 sentences) so they are ideal for listening-first TTS playback.
 6. Set "mission_completed": true and "unlocked_location": "cafe" once the player politely completes a purchase (or orders + pays/thanks) at La Boulangerie without offending Marcel.
-7. Output STRICT JSON ONLY (no markdown fences, no commentary) matching this exact schema:
+7. Include an "explanation" object that helps a learner understand not just the translation, but the subtext/conveyed meaning, WHY the NPC phrased it that way (spoken contractions, register, cultural etiquette), and 1-3 key phrases.
+8. Output STRICT JSON ONLY (no markdown fences, no commentary) matching this exact schema:
 {
   "npc_reply_spoken": "string",
   "npc_reply_textbook": "string",
@@ -47,12 +48,55 @@ RULES:
   "register_feedback": "appropriate" | "too_informal" | "too_formal" | "polite_bonus" | "unclear",
   "unlocked_location": null | "cafe",
   "mission_completed": boolean,
-  "coach_tip": "string (1 concise English sentence explaining the best phrasing or praising good French)"
+  "coach_tip": "string (1 concise English sentence explaining the best phrasing or praising good French)",
+  "explanation": {
+    "conveyed_meaning": "string (what the NPC really means, their emotional subtext and social intent)",
+    "why_said_like_that": "string (why they chose this phrasing: spoken vs textbook differences, idioms, register, or French cultural nuance)",
+    "key_phrases": [
+      { "phrase": "French snippet", "meaning": "English meaning", "note": "short grammar/usage note" }
+    ]
+  }
 }`;
+}
+
+function normalizeExplanation(rawExplanation, fallbackEnglish, fallbackTip) {
+  const keyPhrases = Array.isArray(rawExplanation?.key_phrases)
+    ? rawExplanation.key_phrases
+        .filter((item) => item && typeof item.phrase === 'string')
+        .slice(0, 4)
+        .map((item) => ({
+          phrase: item.phrase.trim(),
+          meaning: typeof item.meaning === 'string' ? item.meaning.trim() : '',
+          note: typeof item.note === 'string' ? item.note.trim() : '',
+        }))
+    : [];
+
+  return {
+    conveyed_meaning:
+      typeof rawExplanation?.conveyed_meaning === 'string' &&
+      rawExplanation.conveyed_meaning.trim()
+        ? rawExplanation.conveyed_meaning.trim()
+        : fallbackEnglish,
+    why_said_like_that:
+      typeof rawExplanation?.why_said_like_that === 'string' &&
+      rawExplanation.why_said_like_that.trim()
+        ? rawExplanation.why_said_like_that.trim()
+        : fallbackTip,
+    key_phrases: keyPhrases,
+  };
 }
 
 function normalizeTurnResponse(raw) {
   const emotion = VALID_EMOTIONS.has(raw?.emotion) ? raw.emotion : 'neutral';
+  const english =
+    typeof raw?.english_translation === 'string' && raw.english_translation.trim()
+      ? raw.english_translation.trim()
+      : "Sorry, I didn't quite catch that. Could you repeat?";
+  const coachTip =
+    typeof raw?.coach_tip === 'string' && raw.coach_tip.trim()
+      ? raw.coach_tip.trim()
+      : 'Nice effort—listen to the phrasing and try echoing the cadence.';
+
   return {
     npc_reply_spoken:
       typeof raw?.npc_reply_spoken === 'string' && raw.npc_reply_spoken.trim()
@@ -62,10 +106,7 @@ function normalizeTurnResponse(raw) {
       typeof raw?.npc_reply_textbook === 'string' && raw.npc_reply_textbook.trim()
         ? raw.npc_reply_textbook.trim()
         : "Pardon, je n'ai pas bien compris. Pouvez-vous répéter ?",
-    english_translation:
-      typeof raw?.english_translation === 'string' && raw.english_translation.trim()
-        ? raw.english_translation.trim()
-        : "Sorry, I didn't quite catch that. Could you repeat?",
+    english_translation: english,
     emotion,
     mood_delta: Number.isFinite(Number(raw?.mood_delta)) ? Number(raw.mood_delta) : 0,
     money_delta: Number.isFinite(Number(raw?.money_delta)) ? Number(raw.money_delta) : 0,
@@ -74,10 +115,8 @@ function normalizeTurnResponse(raw) {
       typeof raw?.register_feedback === 'string' ? raw.register_feedback : 'appropriate',
     unlocked_location: raw?.unlocked_location || null,
     mission_completed: Boolean(raw?.mission_completed),
-    coach_tip:
-      typeof raw?.coach_tip === 'string' && raw.coach_tip.trim()
-        ? raw.coach_tip.trim()
-        : 'Nice effort—listen to the phrasing and try echoing the cadence.',
+    coach_tip: coachTip,
+    explanation: normalizeExplanation(raw?.explanation, english, coachTip),
   };
 }
 
@@ -167,6 +206,14 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
           unlocked_location: null,
           mission_completed: false,
           coach_tip: "Even at a casual Parisian café, start with 'vous' with staff until invited to use 'tu'.",
+          explanation: {
+            conveyed_meaning: "Claire is pushing back with playful Parisian sharpness—you got too familiar too fast by using 'tu'.",
+            why_said_like_that: "'Eh oh' is a classic spoken interjection to call someone out, and 'hein' at the end adds a blunt 'alright? / right?' emphasis.",
+            key_phrases: [
+              { phrase: "on s'est déjà vus ?", meaning: "have we met before?", note: "Sarcastic French comeback when a stranger uses 'tu'." },
+              { phrase: "Ici c'est vous, hein", meaning: "Around here it's 'vous', okay?", note: "'Hein' is a very common spoken tag for emphasis." },
+            ],
+          },
         },
         purchasedItems: [],
       };
@@ -184,6 +231,14 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         unlocked_location: null,
         mission_completed: false,
         coach_tip: "Notice how Claire contracts 'je vous' into 'j'vous' in rapid spoken French!",
+        explanation: {
+          conveyed_meaning: "She's upbeat, understood your order immediately, and is heading straight to the espresso machine for you.",
+          why_said_like_that: "'Ça marche !' (literally 'it walks/works') is the everyday French equivalent of 'Sounds good / You got it!'. In fast speech, 'je vous' glides into 'j'vous' and 'cela' becomes 'ça'.",
+          key_phrases: [
+            { phrase: "Ça marche !", meaning: "You got it! / Deal!", note: "Used constantly in shops, cafés, and casual plans." },
+            { phrase: "j'vous amène ça", meaning: "I'll bring that right over to you", note: "Spoken contraction of 'je vous amène cela'." },
+          ],
+        },
       },
       purchasedItems: ['Un allongé'],
     };
@@ -208,6 +263,16 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         mission_completed: false,
         coach_tip:
           "Avoid 'tu' or 'salut' with shopkeepers in France. Try 'Bonjour monsieur, je voudrais...'.",
+        explanation: {
+          conveyed_meaning:
+            "Marcel feels disrespected because you addressed him casually ('tu'/'salut') as if you were buddies. He's setting a firm boundary while reminding you how hard he works.",
+          why_said_like_that:
+            "In France, using 'tu' with an older artisan you don't know breaks social etiquette. 'On se connaît ?' is the quintessential French retort to unwanted tutoiement. Notice how he still uses 'vous' with you ('s'il vous plaît') to model the expected distance, while speaking naturally ('Moi j'me lève').",
+          key_phrases: [
+            { phrase: "On se connaît ?", meaning: "Do we know each other?", note: "Classic rhetorical pushback when someone uses 'tu' inappropriately." },
+            { phrase: "Moi j'me lève", meaning: "Me, I wake up...", note: "Adding 'moi' emphasizes personal effort; 'je me' contracts to 'j'me' in speech." },
+          ],
+        },
       },
       purchasedItems: [],
     };
@@ -222,7 +287,7 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         npc_reply_textbook:
           "« Je veux »... Eh bien, j'ai d'autres clients qui attendent. On dit plutôt « je voudrais », n'est-ce pas ?",
         english_translation:
-          "'I want'... Well, I've got a line behind you. We say 'I would like', don't we?",
+          "'I want'... Well, the king wants, but I've got a line behind you. We say 'I would like', don't we?",
         emotion: 'impatient',
         mood_delta: -10,
         money_delta: 0,
@@ -232,6 +297,17 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         mission_completed: false,
         coach_tip:
           "You said 'je veux' (I want), which sounds blunt at a bakery. Try 'je voudrais' next time.",
+        explanation: {
+          conveyed_meaning:
+            "He's mildly teasing and scolding you for sounding bossy—ordering with 'je veux' sounds like giving a command rather than making a polite request.",
+          why_said_like_that:
+            "French parents famously correct kids with 'Le roi dit nous voulons' / 'On ne dit pas je veux, on dit je voudrais'. Saying 'j'ai la queue derrière' ('I have a line behind you') signals he's busy and wants polite, brisk service.",
+          key_phrases: [
+            { phrase: "Eh ben", meaning: "Well then / Sheesh", note: "Spoken contraction of 'Eh bien', often used with dry sarcasm." },
+            { phrase: "j'ai la queue derrière", meaning: "I've got a line behind you", note: "'La queue' is the normal French word for a waiting line/queue." },
+            { phrase: "On dit « je voudrais »", meaning: "One says / We say 'I would like'", note: "Using 'on' makes a correction sound like a universal social rule." },
+          ],
+        },
       },
       purchasedItems: [],
     };
@@ -256,6 +332,16 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         mission_completed: false,
         coach_tip:
           "Try answering in French! For example: 'Bonjour monsieur, je voudrais une baguette tradition et un croissant, s'il vous plaît.'",
+        explanation: {
+          conveyed_meaning:
+            "He's not angry, just genuinely confused—he didn't understand what you said and is nudging you to try again in French.",
+          why_said_like_that:
+            "Notice how he drops 'ne' in negation ('j'ai pas' instead of 'je n'ai pas') and uses 'suivi' ('followed') instead of 'compris' ('understood'), which is how native speakers soften 'I didn't understand'.",
+          key_phrases: [
+            { phrase: "j'ai pas tout suivi", meaning: "I didn't catch all of that", note: "Dropped 'ne' in speech; 'suivre' literally means 'to follow'." },
+            { phrase: "là", meaning: "there / right now (filler)", note: "Spoken French frequently adds 'là' at the end of a phrase for emphasis." },
+          ],
+        },
       },
       purchasedItems: [],
     };
@@ -288,6 +374,16 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
             mission_completed: true,
             coach_tip:
               "Superb! Polite 'vous' + 'je voudrais' won Marcel over, completed your mission, and unlocked Le Café.",
+            explanation: {
+              conveyed_meaning:
+                "You completely won him over! He's genuinely delighted by your manners, hands over your order, and personally recommends his favorite neighborhood café.",
+              why_said_like_that:
+                "'Et voilà pour vous !' is the universal warm handoff in French shops. 'Ça vous fait...' is how prices are announced (literally 'that makes for you'), and 'Franchement, ça fait plaisir' expresses genuine, unguarded warmth.",
+              key_phrases: [
+                { phrase: `Ça vous fait ${priceStr} €`, meaning: `That comes to €${cost.toFixed(2)}`, note: "Standard cashier phrasing—never 'c'est le prix'." },
+                { phrase: "ça fait plaisir", meaning: "it's a real pleasure / nice to see", note: "Warm everyday expression of appreciation." },
+              ],
+            },
           },
           purchasedItems,
         };
@@ -311,6 +407,16 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
             : alreadyHasItems
               ? "Nice polite order! Say 'C'est tout, merci !' to complete your checkout."
               : "Great use of polite French! If you also need a croissant or baguette tradition for your mission, ask for it now.",
+          explanation: {
+            conveyed_meaning:
+              "He's happy with your polite French, rings up your pastries, and asks the classic bakery follow-up: 'Anything else with that?'",
+            why_said_like_that:
+              "Every French baker asks 'Et avec ceci ?' ('And with this?'). In rapid spoken French, 'autre chose' often compresses to 'aut' chose'—a great elision to train your ear on!",
+            key_phrases: [
+              { phrase: "Et avec ceci ?", meaning: "And anything else with that?", note: "The signature French bakery/market question after your first item." },
+              { phrase: "aut' chose", meaning: "something else", note: "Spoken elision of 'autre chose' (the 're' disappears before a consonant)." },
+            ],
+          },
         },
         purchasedItems,
       };
@@ -332,6 +438,16 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         mission_completed: false,
         coach_tip:
           "You got your order, but adding 'Je voudrais...' and 's'il vous plaît' will boost Marcel's mood and trust.",
+        explanation: {
+          conveyed_meaning:
+            "He's serving you anyway, but he's slightly miffed that you just named items without 'Bonjour', 'Je voudrais', or 'S'il vous plaît'.",
+          why_said_like_that:
+            "In France, politeness markers aren't optional fluff—they're social grease. Notice the spoken contractions 'p'tit' ('petit') and dropped 'ne' in 'ça coûte rien' ('cela ne coûte rien').",
+          key_phrases: [
+            { phrase: "Un p'tit", meaning: "a little", note: "Spoken contraction of 'un petit', used to soften a gentle critique." },
+            { phrase: "ça coûte rien", meaning: "it doesn't cost anything", note: "Dropped 'ne' from 'cela ne coûte rien'—very idiomatic." },
+          ],
+        },
       },
       purchasedItems,
     };
@@ -343,11 +459,11 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
       return {
         turn: {
           npc_reply_spoken:
-            "Merci à vous ! Gardez la monnaie... ah non, c'est moi qui rends ! Allez, bonne journée, passez donc au Café de la Place !",
+            "Merci à vous ! Allez, bonne journée, et passez donc au Café de la Place si vous avez le temps !",
           npc_reply_textbook:
-            "Je vous remercie ! Passez une excellente journée, et n'hésitez pas à aller au Café de la Place !",
+            "Je vous remercie ! Passez une excellente journée, et n'hésitez pas à aller au Café de la Place si vous avez le temps !",
           english_translation:
-            "Thank you! Have a great day, and do stop by Café de la Place!",
+            "Thank you! Have a great day, and do stop by Café de la Place if you have time!",
           emotion: 'impressed',
           mood_delta: 12,
           money_delta: 0,
@@ -357,6 +473,17 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
           mission_completed: true,
           coach_tip:
             "Bravo! Closing with 'Merci, bonne journée' is essential in French shops. You've unlocked Le Café!",
+          explanation: {
+            conveyed_meaning:
+              "A warm, satisfied send-off! Because you closed the interaction politely, he treats you like a neighborhood regular and points you toward Le Café.",
+            why_said_like_that:
+              "'Merci à vous' mirrors your thanks back politely. 'Allez, bonne journée' uses 'Allez' (literally 'go') as a friendly verbal send-off—like 'Alright then, have a good one!'—and 'passez donc' adds warm encouragement.",
+            key_phrases: [
+              { phrase: "Merci à vous", meaning: "Thank YOU", note: "Polite way to return someone's 'merci'." },
+              { phrase: "Allez, bonne journée", meaning: "Alright, have a great day!", note: "'Allez' is a warm conversational closer, not a command to leave." },
+              { phrase: "passez donc", meaning: "do drop by", note: "Adding 'donc' to an imperative makes an invitation warmer." },
+            ],
+          },
         },
         purchasedItems: [],
       };
@@ -379,6 +506,15 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         mission_completed: false,
         coach_tip:
           "Polite tone! Before leaving, try ordering: 'Je voudrais une baguette tradition et un croissant, s'il vous plaît.'",
+        explanation: {
+          conveyed_meaning:
+            "He's surprised you're saying goodbye before buying anything, and playfully tries to tempt you with a croissant.",
+          why_said_like_that:
+            "In spoken French, 'ne' is dropped before 'même pas' ('Vous prenez même pas...' = 'You're not even taking...').",
+          key_phrases: [
+            { phrase: "même pas", meaning: "not even", note: "Often paired with dropped 'ne' in everyday spoken French." },
+          ],
+        },
       },
       purchasedItems: [],
     };
@@ -403,6 +539,16 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         mission_completed: false,
         coach_tip:
           "Great question! Now order politely with 'Je voudrais une baguette tradition et un croissant, s'il vous plaît.'",
+        explanation: {
+          conveyed_meaning:
+            "He's gladly rattling off his morning prices and highlighting that everything just came out of the oven.",
+          why_said_like_that:
+            "In French shops, prices are usually stated with 'être à' ('est à 1,30 €') rather than 'coûte'. Repeating 'tout' in 'Tout est encore tout chaud' is an affectionate, natural intensifier ('piping hot').",
+          key_phrases: [
+            { phrase: "est à 1,30 €", meaning: "is €1.30", note: "'Être à + price' is the most natural way to state prices in speech." },
+            { phrase: "tout chaud", meaning: "piping hot / fresh from the oven", note: "'Tout + adjective' intensifies it warmly." },
+          ],
+        },
       },
       purchasedItems: [],
     };
@@ -427,6 +573,16 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
         mission_completed: false,
         coach_tip:
           "Warm Parisian opening! Reply with 'Oui s'il vous plaît, je voudrais une tradition et un croissant.'",
+        explanation: {
+          conveyed_meaning:
+            "Your greeting/compliment put him in a great mood—he proudly mentions his artisanal ingredients and suggests the classic morning combo.",
+          why_said_like_that:
+            "Shopkeepers use 'je vous mets...' (literally 'I put for you...') to mean 'Shall I bag/get you...?'. 'Beurre AOP' refers to protected-origin French butter, a huge point of pride for bakers.",
+          key_phrases: [
+            { phrase: "j'vous mets...", meaning: "shall I get/bag you...?", note: "Spoken contraction of 'je vous mets'—universal at bakeries and markets." },
+            { phrase: "levain maison", meaning: "house-made sourdough starter", note: "'Maison' after a noun means 'homemade / in-house'." },
+          ],
+        },
       },
       purchasedItems: [],
     };
@@ -450,6 +606,16 @@ function generateMockTurn({ userMessage, location, npcState, gameState }) {
       mission_completed: false,
       coach_tip:
         "Try steering back to your order: 'Je voudrais une baguette tradition et un croissant, s'il vous plaît.'",
+      explanation: {
+        conveyed_meaning:
+          "He's politely nodding along to your remark and steering the conversation back to taking your morning order.",
+        why_said_like_that:
+          "'Mais dites-moi' ('Tell me...') is a polite conversational pivot in French, and 'qu'est-ce que j'vous sers' is the relaxed spoken version of 'que puis-je vous servir'.",
+        key_phrases: [
+          { phrase: "Mais dites-moi", meaning: "Tell me / So...", note: "Polite bridge to redirect a conversation using 'vous'." },
+          { phrase: "qu'est-ce que j'vous sers", meaning: "what can I serve you", note: "Spoken compression of 'qu'est-ce que je vous sers'." },
+        ],
+      },
     },
     purchasedItems: [],
   };

@@ -47,6 +47,7 @@ function buildInitialState() {
           textbook: marcel.openingLine.npc_reply_textbook,
           english: marcel.openingLine.english_translation,
           emotion: marcel.openingLine.emotion,
+          explanation: marcel.openingLine.explanation || null,
           timestamp: '08:15',
         },
       ],
@@ -110,6 +111,7 @@ function gameReducer(state, action) {
                 textbook: npc.openingLine.npc_reply_textbook,
                 english: npc.openingLine.english_translation,
                 emotion: npc.openingLine.emotion || 'neutral',
+                explanation: npc.openingLine.explanation || null,
                 timestamp: formatGameTime(state.timeMinutes),
               },
             ],
@@ -201,6 +203,7 @@ function gameReducer(state, action) {
         english: turn.english_translation,
         emotion: turn.emotion || 'neutral',
         registerFeedback: turn.register_feedback,
+        explanation: turn.explanation || null,
         timestamp: formatGameTime(nextTime),
       };
 
